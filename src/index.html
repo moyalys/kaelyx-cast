@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; frame-src http://localhost:* http://127.0.0.1:*; connect-src ws://*:* http://localhost:*">
+<title>KAELYX CAST STUDIO</title>
+<link rel="stylesheet" href="../overlay/fonts/fonts-app.css">
+<link rel="stylesheet" href="app.css">
+</head><body>
+<header class="tb">
+  <div class="tb-l"><span class="kmark">K</span><b>KAELYX CAST STUDIO</b><small id="ver">v1.0.0</small><span class="chip" id="obsChip"><i></i><span>OBS non connecté</span></span></div>
+  <button class="updb" id="updBtn" data-act="updInstall" hidden></button>
+  <button class="tb-s" data-act="palette"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg><span>Rechercher une action</span><kbd>Ctrl K</kbd></button>
+  <div class="tb-w"><button data-act="win" data-a="min" aria-label="Réduire"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button><button data-act="win" data-a="max" aria-label="Agrandir"><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9"/></svg></button><button data-act="win" data-a="close" class="x" aria-label="Fermer"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></button></div>
+</header>
+<div class="shell">
+  <nav class="sb" id="nav"></nav>
+  <main class="main" id="main"></main>
+  <aside class="pv">
+    <div class="pv-h"><span class="live"></span>APERÇU EN DIRECT</div>
+    <select id="pvSel" aria-label="Source affichée"></select>
+    <code id="pvUrl"></code>
+    <div class="pv-f"><iframe id="pvFrame" title="Aperçu overlay"></iframe></div>
+    <div class="pv-b"><button class="btn" data-act="pvCopy">Copier l'URL</button><button class="btn" data-act="pvOpen">Ouvrir dans le navigateur</button><button class="btn" data-act="pvReload">Recharger</button></div>
+    <div class="pv-s" id="pvState"></div>
+  </aside>
+</div>
+<div class="pal" id="pal" hidden><div class="pal-b"><input id="palIn" placeholder="Rechercher une action ou une page…" autocomplete="off"><div id="palList"></div></div></div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body></html>

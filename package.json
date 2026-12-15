@@ -1,0 +1,55 @@
+{
+  "name": "kaelyx-cast-studio",
+  "productName": "KAELYX CAST STUDIO",
+  "version": "1.0.0",
+  "description": "Outil de production pour les casts de Kaelyx E-Sport",
+  "main": "main.js",
+  "author": "Kaelyx E-Sport",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win",
+    "release": "electron-builder --win --publish always"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.kaelyx.caststudio",
+    "productName": "KAELYX CAST STUDIO",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "overlay/**",
+      "build/icon.png",
+      "package.json",
+      "LICENSE"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "KAELYX CAST STUDIO",
+      "artifactName": "KAELYX-CAST-STUDIO-Setup.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "moyalys",
+      "repo": "kaelyx-cast",
+      "releaseType": "draft"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true
+}

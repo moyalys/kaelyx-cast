@@ -1,0 +1,224 @@
+const { app, BrowserWindow, ipcMain, shell, clipboard, dialog } = require('electron');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+let autoUpdater = null;
+try { autoUpdater = require('electron-updater').autoUpdater; } catch (e) {}
+const APP_NAME = 'KAELYX CAST STUDIO';
+const ICON = path.join(__dirname, 'build', 'icon.png');
+let quitting = false;
+
+let win = null;
+let state = null;
+let port = 3100; // 3000 reste libre pour le Streampack Kaelyx
+const clients = new Set();
+const dataFile = () => path.join(app.getPath('userData'), 'cast-studio.json');
+
+function loadState() {
+  try { state = JSON.parse(fs.readFileSync(dataFile(), 'utf8')); } catch (e) { state = null; }
+}
+let saveT = null;
+function saveState() {
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { try { fs.writeFileSync(dataFile(), JSON.stringify(state)); } catch (e) {} }, 400);
+}
+function broadcast() {
+  const msg = 'data: ' + JSON.stringify(state || {}) + '\n\n';
+  for (const res of clients) { try { res.write(msg); } catch (e) { clients.delete(res); } }
+}
+
+/* ---------- serveur local des overlays ---------- */
+const OV = path.join(__dirname, 'overlay');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
+const ROUTES = ['pov', 'alertes', 'stinger', 'sponsors', 'objectif', 'tout', 'scenes', 'scoreboard', 'lower-third', 'ticker', 'casters', 'classement', 'starting', 'pause', 'victoire', 'fin'];
+
+function serve(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  const p = url.pathname.replace(/\/+$/, '') || '/';
+  if (p === '/events') {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'Access-Control-Allow-Origin': '*' });
+    res.write('retry: 1000\n');
+    res.write('data: ' + JSON.stringify(state || {}) + '\n\n');
+    clients.add(res);
+    const ka = setInterval(() => { try { res.write(': ka\n\n'); } catch (e) {} }, 15000);
+    req.on('close', () => { clearInterval(ka); clients.delete(res); });
+    return;
+  }
+  if (p === '/state') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(state || {})); }
+  let file = null;
+  if (p === '/' || ROUTES.includes(p.slice(1))) file = path.join(OV, 'overlay.html');
+  else {
+    const f = path.normalize(path.join(OV, p));
+    if (f.startsWith(OV) && fs.existsSync(f) && fs.statSync(f).isFile()) file = f;
+  }
+  if (!file) { res.writeHead(404); return res.end('Introuvable'); }
+  res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+  fs.createReadStream(file).pipe(res);
+}
+
+function startServer(p, tries = 0) {
+  return new Promise(resolve => {
+    const srv = http.createServer(serve);
+    srv.once('error', () => { if (tries < 10) resolve(startServer(p + 1, tries + 1)); else resolve(null); });
+    srv.listen(p, '0.0.0.0', () => { port = p; resolve(srv); });
+  });
+}
+
+/* ---------- fenêtre ---------- */
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1600, height: 960, minWidth: 1100, minHeight: 680,
+    frame: false, backgroundColor: '#1b1b1f', title: 'KAELYX CAST STUDIO',
+    icon: ICON,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
+  });
+  win.loadFile(path.join(__dirname, 'src', 'index.html'));
+  win.on('maximize', () => win.webContents.send('win:state', true));
+  win.on('unmaximize', () => win.webContents.send('win:state', false));
+}
+
+ipcMain.handle('state:get', () => ({ state, port, version: app.getVersion() }));
+ipcMain.handle('update:get', () => upd);
+ipcMain.on('update:check', () => checkUpdates(true));
+ipcMain.on('update:install', () => installUpdate());
+ipcMain.on('state:set', (e, s) => { state = s; broadcast(); saveState(); });
+ipcMain.on('win', (e, a) => {
+  if (!win) return;
+  if (a === 'min') win.minimize();
+  else if (a === 'max') win.isMaximized() ? win.unmaximize() : win.maximize();
+  else if (a === 'close') win.close();
+});
+ipcMain.on('open', (e, u) => { if (/^https?:\/\//.test(u)) shell.openExternal(u); });
+ipcMain.on('copy', (e, t) => clipboard.writeText(String(t)));
+ipcMain.handle('cfg:export', async () => {
+  const r = await dialog.showSaveDialog(win, { title: 'Exporter la configuration', defaultPath: 'kaelyx-cast.json', filters: [{ name: 'JSON', extensions: ['json'] }] });
+  if (r.canceled || !r.filePath) return false;
+  fs.writeFileSync(r.filePath, JSON.stringify(state, null, 2)); return true;
+});
+ipcMain.handle('cfg:import', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Importer une configuration', filters: [{ name: 'JSON', extensions: ['json'] }], properties: ['openFile'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  try { return JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')); } catch (e) { return 'bad'; }
+});
+
+/* ---------- mises à jour automatiques (GitHub Releases) ----------
+   Au lancement : petite fenêtre « Recherche de mises à jour… », installation et relance si une version existe.
+   Ensuite : vérification toutes les 30 min ; on propose d'installer, jamais de redémarrage forcé en plein cast. */
+const upd = { supported: app.isPackaged && !!autoUpdater, current: app.getVersion(), state: 'idle', next: '', percent: 0, error: '' };
+let manualCheck = false, asked = '';
+function setUpd(patch) {
+  Object.assign(upd, patch);
+  if (win && !win.isDestroyed()) win.webContents.send('update:state', upd);
+}
+function checkUpdates(manual = false) {
+  if (!upd.supported) { setUpd({ state: 'error', error: 'Mises à jour disponibles uniquement dans la version installée.' }); return; }
+  if (['checking', 'downloading', 'ready'].includes(upd.state)) return;
+  manualCheck = manual;
+  setUpd({ state: 'checking', error: '' });
+  autoUpdater.checkForUpdates().catch(err => setUpd({ state: 'error', error: String(err && err.message || err).split('\n')[0] }));
+}
+function installUpdate() {
+  if (upd.state !== 'ready') return;
+  quitting = true;
+  setImmediate(() => autoUpdater.quitAndInstall(true, true)); // installation silencieuse puis relance
+}
+async function askInstall() {
+  if (asked === upd.next) return;
+  asked = upd.next;
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'info', title: APP_NAME, buttons: ['Installer maintenant', 'Plus tard'], defaultId: 0, cancelId: 1,
+    message: `La version ${upd.next} est prête.`,
+    detail: 'L\'application redémarre toute seule (environ 10 secondes de coupure des overlays).\n\n« Plus tard » : elle s\'installera quand tu fermeras l\'application, ou depuis Réglages.'
+  });
+  if (response === 0) installUpdate();
+}
+function setupUpdates() {
+  if (!upd.supported) return;
+  autoUpdater.removeAllListeners();
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on('update-available', info => setUpd({ state: 'downloading', next: info.version, percent: 0 }));
+  autoUpdater.on('download-progress', p => { const percent = Math.round(p.percent || 0); if (percent !== upd.percent) setUpd({ percent }); });
+  autoUpdater.on('update-not-available', () => {
+    setUpd({ state: 'none' });
+    if (manualCheck) dialog.showMessageBox(win, { type: 'info', title: APP_NAME, message: `Tu as déjà la dernière version (${app.getVersion()}).` });
+  });
+  autoUpdater.on('error', err => setUpd({ state: 'error', error: String(err && err.message || err).split('\n')[0] }));
+  autoUpdater.on('update-downloaded', info => { setUpd({ state: 'ready', next: info.version, percent: 100 }); askInstall(); });
+  checkUpdates();
+  setInterval(() => { if (upd.state !== 'ready') checkUpdates(); }, 30 * 60 * 1000);
+}
+
+function splashHtml() {
+  let logo = '';
+  try { logo = 'data:image/png;base64,' + fs.readFileSync(ICON).toString('base64'); } catch (e) {}
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>
+  html,body{margin:0;height:100%;overflow:hidden;user-select:none;-webkit-app-region:drag}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:600 14px/1.3 'Segoe UI',system-ui,sans-serif;color:#F3F1F1;
+    background:radial-gradient(420px 300px at 50% 30%,rgba(153,51,204,.45),rgba(86,28,115,.2) 50%,transparent 75%),#1b1b1f}
+  body::before{content:'';position:absolute;inset:0;border:1px solid rgba(201,204,209,.18);pointer-events:none}
+  img{width:110px;height:110px;animation:float 2.4s ease-in-out infinite;filter:drop-shadow(0 0 24px rgba(153,51,204,.6))}
+  @keyframes float{50%{transform:translateY(-6px) scale(1.03)}}
+  h1{margin:0;font:italic 800 21px/1 'Segoe UI',sans-serif;letter-spacing:.08em;text-transform:uppercase}
+  #s{color:#C9CCD1;min-height:18px;text-align:center;padding:0 20px}
+  .bar{width:220px;height:6px;background:rgba(243,241,241,.1);overflow:hidden;clip-path:polygon(3px 0,100% 0,calc(100% - 3px) 100%,0 100%)}
+  .bar i{display:block;height:100%;width:30%;background:linear-gradient(90deg,#561C73,#9933CC);box-shadow:0 0 10px #9933CC;animation:indet 1.1s ease-in-out infinite}
+  .bar.det i{animation:none;transition:width .3s}
+  @keyframes indet{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+  #k{display:none;-webkit-app-region:no-drag;background:none;border:0;color:#C9CCD1;font:600 12px 'Segoe UI',sans-serif;text-decoration:underline;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+  </style></head><body><img src="${logo}" alt=""><h1>${APP_NAME}</h1><div id="s">Recherche de mises à jour…</div>
+  <div class="bar" id="b"><i id="p"></i></div><button id="k" onclick="document.title='skip'">Lancer sans mettre à jour</button></body></html>`;
+}
+function updateAtLaunch() {
+  if (!upd.supported) return Promise.resolve();
+  return new Promise(done => {
+    const splash = new BrowserWindow({ width: 360, height: 400, frame: false, resizable: false, show: false, center: true,
+      backgroundColor: '#1b1b1f', icon: ICON, title: APP_NAME, webPreferences: { sandbox: true, contextIsolation: true } });
+    splash.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(splashHtml()));
+    splash.once('ready-to-show', () => splash.show());
+    const say = (text, percent) => splash.isDestroyed() ? null : splash.webContents.executeJavaScript(
+      `document.getElementById('s').textContent=${JSON.stringify(text)};` +
+      (percent === undefined ? '' : `document.getElementById('b').classList.add('det');document.getElementById('p').style.width='${percent}%';`)).catch(() => {});
+    let finished = false, installing = false;
+    const timers = [];
+    const off = () => { autoUpdater.removeAllListeners(); timers.forEach(clearTimeout); };
+    const finish = () => { if (finished || installing) return; finished = true; off(); if (!splash.isDestroyed()) splash.destroy(); done(); };
+    const checkTimeout = setTimeout(finish, 10000); // pas de réponse en 10 s : on lance quand même
+    timers.push(checkTimeout);
+    autoUpdater.autoDownload = true;
+    autoUpdater.on('update-not-available', () => { say('À jour ✓'); timers.push(setTimeout(finish, 450)); });
+    autoUpdater.on('error', () => finish()); // hors ligne ou GitHub injoignable
+    autoUpdater.on('update-available', info => {
+      clearTimeout(checkTimeout);
+      say(`Téléchargement de la version ${info.version}…`, 0);
+      timers.push(setTimeout(() => !splash.isDestroyed() && splash.webContents.executeJavaScript(`document.getElementById('k').style.display='block'`).catch(() => {}), 20000));
+    });
+    autoUpdater.on('download-progress', p => say(`Téléchargement de la mise à jour… ${Math.round(p.percent || 0)} %`, Math.round(p.percent || 0)));
+    autoUpdater.on('update-downloaded', info => {
+      installing = true; off();
+      say(`Installation de la version ${info.version}…`, 100);
+      quitting = true;
+      setTimeout(() => autoUpdater.quitAndInstall(true, true), 900);
+    });
+    splash.on('page-title-updated', (e, t) => { if (t === 'skip') finish(); });
+    splash.on('closed', () => { if (!installing) finish(); });
+    autoUpdater.checkForUpdates().catch(() => finish());
+  });
+}
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.whenReady().then(async () => {
+    app.setAppUserModelId('com.kaelyx.caststudio');
+    await updateAtLaunch();
+    if (quitting) return; // une mise à jour s'installe : l'application va redémarrer
+    loadState();
+    const srv = await startServer(3100);
+    if (!srv) dialog.showErrorBox(APP_NAME, 'Impossible de démarrer le serveur des overlays (ports 3100 à 3110 occupés).');
+    createWindow();
+    win.webContents.once('did-finish-load', () => setupUpdates());
+  });
+  app.on('window-all-closed', () => { if (!quitting) app.quit(); });
+}

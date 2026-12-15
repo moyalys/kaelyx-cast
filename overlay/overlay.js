@@ -1,0 +1,129 @@
+{
+const SOC=[['Twitch','kaelyx_esport'],['X','@kaelyxesport'],['YouTube','@KaelyxEsport'],['TikTok','@kaelyx_esport'],['Discord','discord.gg/jqdKguhnqK']];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const col=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#9933cc';
+const img=u=>/^data:image\//.test(u||'')?u:'';
+const mmss=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):String(m).padStart(2,'0'))+':'+String(x).padStart(2,'0')};
+let S=null;
+
+function placeMap(){const m={};String(S.fn.place).split(',').forEach(x=>{const[a,b]=x.split(':').map(Number);if(a)m[a]=b||0});return m}
+function fnRank(){const pm=placeMap(),k=Number(S.fn.kill)||0;
+  return S.fn.teams.map((t,i)=>{let pts=0,kills=0,wins=0;(t.res||[]).slice(0,S.fn.games).forEach(r=>{const p=Number(r.p)||0,kk=Number(r.k)||0;if(p)pts+=pm[p]||0;if(p===1)wins++;pts+=kk*k;kills+=kk});return{i,name:t.name,pts,kills,wins}})
+  .sort((a,b)=>b.pts-a.pts||b.wins-a.wins||b.kills-a.kills)}
+function fnPlayed(){let g=0;S.fn.teams.forEach(t=>(t.res||[]).forEach((r,j)=>{if(Number(r.p)&&j+1>g)g=j+1}));return Math.min(g,S.fn.games)}
+
+function logo(t,px){const u=img(t.logo);return u?`<div class="lg im" style="width:${px}px;height:${px}px"><img src="${u}" alt=""></div>`:`<div class="lg" style="--c:${col(t.color)};width:${px*1.15}px;height:${px}px;font-size:${Math.round(px*.38)}px">${esc(t.tag)}</div>`}
+function brandMark(){const u=img(S.brand.logo);return u?`<div class="bm"><img src="${u}" alt=""></div>`:`<div class="bm"><b>KAELYX</b><span>ESPORT</span></div>`}
+const cdT=k=>Number(((S.cd||{})[k]||{}).t)||0;
+const cdL=k=>((S.cd||{})[k]||{}).label||'';
+const cd=k=>`<span class="cd" data-t="${cdT(k)}">00:00</span>`;
+
+function lBg(sc){
+  const m=S.match,[a,b]=m.teams;
+  if(sc==='starting')return`<div class="full">${brandMark()}<div class="kick">${esc(cdL('starting'))}</div><div class="big">${cd('starting')}</div>
+    <div class="evt">${esc(m.event)}<small>${esc(m.round)}</small></div>
+    ${m.game==='fortnite'?'':`<div class="vs"><div class="t">${logo(a,110)}${esc(a.tag)}</div><em>VS</em><div class="t">${esc(b.tag)}${logo(b,110)}</div></div>`}
+    <div class="csr">${S.casters.filter(c=>c.name).map(c=>`<div><b>${esc(c.name)}</b><span>${esc(c.handle)}</span></div>`).join('')}</div></div>`;
+  if(sc==='pause')return`<div class="full">${brandMark()}<div class="big" style="margin-top:40px">PAUSE</div><div class="kick">${esc(cdL('pause'))} ${cd('pause')}</div><div class="evt">${esc(m.event)}<small>${esc(m.round)}</small></div></div>`;
+  if(sc==='leaderboard'){const r=fnRank().slice(0,10),pl=fnPlayed();
+    return`<div class="full" style="justify-content:flex-start;padding-top:60px"><div class="big" style="font-size:110px">CLASSEMENT</div><div class="kick" style="margin-top:14px">${esc(m.event)} · Game ${pl}/${S.fn.games}</div>
+    <div class="lb"><div class="h"><span>#</span><span>Équipe</span><em>Kills</em><em>Points</em></div>${r.map((t,n)=>`<div><i>${n+1}</i><span>${esc(t.name)}</span><em>${t.kills}</em><b>${t.pts}</b></div>`).join('')}</div></div>`}
+  if(sc==='winner'){
+    if(m.game==='fortnite'){const t=fnRank()[0];return`<div class="full"><div class="kick" style="margin:0">Vainqueur</div><div class="big">VICTOIRE</div><div class="wn" style="--c:#c98af0">${esc(t?t.name:'')}</div><div class="kick">${t?t.pts+' points · '+t.kills+' kills':''}</div></div>`}
+    const w=m.teams[S.winner]||a,o=m.teams[S.winner===0?1:0];
+    return`<div class="full win" style="--c:${col(w.color)}">${logo(w,300)}<div class="wn">${esc(w.name)}</div><div class="kick">Remporte le match ${w.score} – ${o.score} · ${esc(m.round)}</div></div>`}
+  if(sc==='ending')return`<div class="full">${brandMark()}<div class="big" style="font-size:150px;margin-top:50px">MERCI D'AVOIR SUIVI</div><div class="kick" style="margin-top:20px">${cdT('ending')?esc(cdL('ending'))+' '+cd('ending'):esc(m.event)}</div>
+    <div class="soc">${SOC.map(([n,h])=>`<div><span>${n}</span>${esc(h)}</div>`).join('')}</div></div>`;
+  return'';
+}
+function lSc(){const m=S.match;if(!S.layers.score||m.game==='fortnite')return'';
+  const need=Math.ceil(m.format/2),pips=s=>m.format>1?`<div class="pips">${Array.from({length:need},(_,i)=>`<i class="${i<s?'on':''}"></i>`).join('')}</div>`:'';
+  const side=t=>m.game==='lol'?`<small class="${t.side}">${t.side==='blue'?'Côté bleu':'Côté rouge'}</small>`:`<small>${esc(t.name)}</small>`;
+  const T=(t,c)=>`<div class="sb-t ${c}" style="--c:${col(t.color)}">${logo(t,60)}<div class="sb-n"><b>${esc(t.tag)}</b>${side(t)}</div><div class="sb-s">${t.score}${pips(t.score)}</div></div>`;
+  return`<div class="sb">${T(m.teams[0],'a')}<div class="sb-m"><span>${esc(m.event)}</span><b>Game ${m.gameNo} · BO${m.format}</b></div>${T(m.teams[1],'b')}</div>`}
+function lFn(){if(!S.layers.score||S.match.game!=='fortnite')return'';
+  return`<div class="fm"><h4>Classement<small>Game ${S.match.gameNo}/${S.fn.games}</small></h4>${fnRank().slice(0,5).map((t,n)=>`<div><i>${n+1}</i><span>${esc(t.name)}</span><b>${t.pts}</b></div>`).join('')}</div>`}
+function lLt(){if(!S.layers.lower)return'';return`<div class="lt" data-k="${S.lower.n||0}"><i></i><div><b>${esc(S.lower.title)}</b>${S.lower.sub?`<span>${esc(S.lower.sub)}</span>`:''}</div></div>`}
+function lCs(){if(!S.layers.casters)return'';return`<div class="cs">${S.casters.filter(c=>c.name).map(c=>`<div><b>${esc(c.name)}</b><span>${esc(c.handle)}</span></div>`).join('')}</div>`}
+function lTk(){const it=S.ticker.items.filter(Boolean);if(!S.layers.ticker||!it.length)return'';
+  const w=it.join('').length*16+it.length*95,dur=Math.max(8,w/(Number(S.ticker.speed)||100));
+  const row=it.map(t=>`<span>${esc(t)}</span>`).join('');
+  return`<div class="tk"><div class="tk-l">KAELYX</div><div class="tk-m"><div class="tk-t" style="animation-duration:${dur.toFixed(1)}s">${row}${row}</div></div></div>`}
+
+/* effets */
+const now=()=>Date.now();
+const LOGO=()=>{const u=img(S.brand.logo);return u?`<img src="${u}" alt="" style="max-width:640px;max-height:360px">`:`<div class="bm"><b style="font-size:200px">KAELYX</b><span style="font-size:34px">ESPORT</span></div>`};
+function lSt(){const d=(Number(S.fx&&S.fx.stingerDur)||1.6)*1000,t=Number(S.fx&&S.fx.stinger)||0;if(!t||now()-t>d+300)return'';
+  return`<div class="sg" data-t="${t}" style="--d:${d}ms"><i></i><i></i><i></i><div class="m">${LOGO()}</div></div>`}
+function lLa(){const d=(Number(S.fx&&S.fx.logoDur)||1.6)*1000,t=Number(S.fx&&S.fx.logo)||0;if(!t||now()-t>d+300)return'';
+  return`<div class="la" data-t="${t}" style="--d:${d}ms"><span class="fl"></span><div class="m">${LOGO()}</div></div>`}
+const ALT={follow:a=>'Nouveau follow',sub:a=>'Nouvel abonné'+(a?' · '+a:''),gift:a=>(a||1)+' subs offerts',bits:a=>(a||'')+' bits',raid:a=>'Raid · '+(a||'')+' viewers',don:a=>'Don'+(a?' · '+a:'')};
+function lAl(){const a=S.fx&&S.fx.alert;if(!a)return'';const d=(Number(S.fx.alertDur)||6)*1000;if(now()-a.at>d)return'';
+  return`<div class="al" data-t="${a.at}" style="--d:${d}ms"><small>${esc((ALT[a.type]||ALT.follow)(a.amount))}</small><b>${esc(a.name)}</b><span>Merci pour le soutien !</span></div>`}
+function lSp(){const sp=S.sponsors;if(!sp||!sp.visible)return'';const it=sp.items.filter(x=>img(x.logo));if(!it.length)return'';
+  const i=Math.floor(now()/((Number(sp.interval)||8)*1000))%it.length;
+  return`<div class="spn"><small>Partenaire</small><div><img src="${img(it[i].logo)}" alt="${esc(it[i].name)}" data-i="${i}"></div></div>`}
+function lGo(){const g=S.goal;if(!g||!g.visible)return'';const c=Number(g.cur)||0,m=Math.max(1,Number(g.max)||1),p=Math.min(100,c/m*100);
+  return`<div class="goal"><div><small>${esc(g.label)}</small><b>${c} / ${m}</b></div><span><i style="width:${p.toFixed(1)}%"></i></span></div>`}
+
+/* POV : iframes Twitch persistantes */
+let povBox=null;const povEls={};
+const chan=c=>{c=String(c||'').trim().replace(/^https?:\/\/(www\.)?twitch\.tv\//i,'').split(/[/?#]/)[0];return/^[a-zA-Z0-9_]{2,25}$/.test(c)?c.toLowerCase():''};
+function povRects(l){
+  if(l==='solo')return[[0,0,1920,1080]];
+  if(l==='cote')return[[0,270,960,540],[960,270,960,540]];
+  if(l==='quatuor')return[[0,0,960,540],[960,0,960,540],[0,540,960,540],[960,540,960,540]];
+  return[[24,118,1476,830],...[0,1,2,3].map(i=>[1524,118+i*212,372,209])];
+}
+function paintPov(){
+  if(!povBox){povBox=document.createElement('div');povBox.className='povb';st.prepend(povBox)}
+  const P=S.pov||{},pl=S.players||[];povBox.style.display=P.visible===false?'none':'';
+  const main=Math.min(Math.max(0,Number(P.main)||0),pl.length-1),order=[main,...pl.map((_,i)=>i).filter(i=>i!==main)];
+  const R=povRects(P.layout||'solo'),used=new Set();
+  order.slice(0,R.length).forEach((pi,n)=>{const p=pl[pi];if(!p)return;const c=chan(p.twitch),key='p'+pi;used.add(key);
+    let el=povEls[key];if(!el){el=document.createElement('div');el.className='pvw';povEls[key]=el;povBox.appendChild(el)}
+    const muted=n!==0,src=c?`https://player.twitch.tv/?channel=${c}&parent=localhost&parent=127.0.0.1&muted=${muted}&autoplay=true`:'';
+    if(el._src!==src){el._src=src;el.innerHTML=(src?`<iframe src="${src}" allow="autoplay; fullscreen" scrolling="no"></iframe>`:`<div class="pve">Chaîne Twitch non renseignée</div>`)+`<span class="pvn"></span>`}
+    el.querySelector('.pvn').textContent=p.name;
+    const[x,y,w,h]=R[n];Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});el.classList.toggle('main',n===0)});
+  for(const k in povEls)if(!used.has(k)){povEls[k].remove();delete povEls[k]}
+}
+
+/* une URL = une source OBS */
+const route=(location.pathname.replace(/^\/+|\/+$/g,'')||'tout');
+const FIXED={starting:'starting',pause:'pause',victoire:'winner',fin:'ending',classement:'leaderboard'};
+function layersFor(){
+  const sc=S.program;
+  if(FIXED[route])return[['bg',()=>lBg(FIXED[route])]];
+  switch(route){
+    case'pov':return[['la',lLa]];
+    case'alertes':return[['al',lAl]];
+    case'stinger':return[['sg',lSt]];
+    case'sponsors':return[['sp',lSp]];
+    case'objectif':return[['go',lGo]];
+    case'scenes':return[['bg',()=>lBg(sc)]];
+    case'scoreboard':return[['sc',lSc],['fn',lFn]];
+    case'lower-third':return[['lt',lLt]];
+    case'ticker':return[['tk',lTk]];
+    case'casters':return[['cs',lCs]];
+    default:{const live=sc==='live',side=['live','pause'].includes(sc);
+      return[['bg',()=>lBg(sc)],['fn',()=>live?lFn():''],['sc',()=>live?lSc():''],['cs',()=>side?lCs():''],['lt',()=>['live','starting','pause'].includes(sc)?lLt():''],['tk',()=>sc==='winner'?'':lTk()],['sp',()=>side?lSp():''],['go',()=>side?lGo():''],['al',lAl],['sg',lSt]]}
+  }
+}
+const st=document.getElementById('st');
+function paint(){
+  if(!S||!S.match)return;
+  if(route==='pov')paintPov();
+  const L=layersFor();
+  L.forEach(([k,f])=>{let el=st.querySelector(`[data-l="${k}"]`);if(!el){el=document.createElement('div');el.dataset.l=k;st.appendChild(el)}
+    let h='';try{h=f()}catch(e){h=''}if(el._h!==h){el._h=h;el.innerHTML=h}});
+  tick();
+}
+function tick(){const now=Date.now();st.querySelectorAll('.cd').forEach(e=>{const t=Number(e.dataset.t);e.textContent=t?mmss(t-now):'00:00'})}
+function fit(){const w=innerWidth,h=innerHeight,s=Math.min(w/1920,h/1080);st.style.setProperty('--s',s);st.style.setProperty('--x',(w-1920*s)/2+'px');st.style.setProperty('--y',(h-1080*s)/2+'px')}
+addEventListener('resize',fit);fit();
+const es=new EventSource('/events');
+es.onmessage=e=>{try{S=JSON.parse(e.data)}catch(x){return}paint()};
+setInterval(tick,250);
+setInterval(()=>{if(S&&S.match)paint()},300);
+}
