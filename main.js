@@ -7,6 +7,7 @@ try { autoUpdater = require('electron-updater').autoUpdater; } catch (e) {}
 const APP_NAME = 'KAELYX CAST STUDIO';
 const ICON = path.join(__dirname, 'build', 'icon.png');
 let quitting = false;
+let booting = true; // pendant la fenêtre de mise à jour : ne pas quitter quand elle se ferme
 
 let win = null;
 let state = null;
@@ -218,7 +219,8 @@ else {
     const srv = await startServer(3100);
     if (!srv) dialog.showErrorBox(APP_NAME, 'Impossible de démarrer le serveur des overlays (ports 3100 à 3110 occupés).');
     createWindow();
+    booting = false;
     win.webContents.once('did-finish-load', () => setupUpdates());
   });
-  app.on('window-all-closed', () => { if (!quitting) app.quit(); });
+  app.on('window-all-closed', () => { if (!booting && !quitting) app.quit(); });
 }
