@@ -13,7 +13,7 @@ function fnRank(){const pm=placeMap(),k=Number(S.fn.kill)||0;
 function fnPlayed(){let g=0;S.fn.teams.forEach(t=>(t.res||[]).forEach((r,j)=>{if(Number(r.p)&&j+1>g)g=j+1}));return Math.min(g,S.fn.games)}
 
 function logo(t,px){const u=img(t.logo);return u?`<div class="lg im" style="width:${px}px;height:${px}px"><img src="${u}" alt=""></div>`:`<div class="lg" style="--c:${col(t.color)};width:${px*1.15}px;height:${px}px;font-size:${Math.round(px*.38)}px">${esc(t.tag)}</div>`}
-function brandMark(){const u=img(S.brand.logo);return u?`<div class="bm"><img src="${u}" alt=""></div>`:`<div class="bm"><b>KAELYX</b><span>ESPORT</span></div>`}
+function brandMark(){const u=img(S.brand.logo)||'/img/logo.png';return`<div class="bm"><img src="${u}" alt="Kaelyx"><span>KAELYX ESPORT</span></div>`}
 const cdT=k=>Number(((S.cd||{})[k]||{}).t)||0;
 const cdL=k=>((S.cd||{})[k]||{}).label||'';
 const cd=k=>`<span class="cd" data-t="${cdT(k)}">00:00</span>`;
@@ -48,11 +48,11 @@ function lCs(){if(!S.layers.casters)return'';return`<div class="cs">${S.casters.
 function lTk(){const it=S.ticker.items.filter(Boolean);if(!S.layers.ticker||!it.length)return'';
   const w=it.join('').length*16+it.length*95,dur=Math.max(8,w/(Number(S.ticker.speed)||100));
   const row=it.map(t=>`<span>${esc(t)}</span>`).join('');
-  return`<div class="tk"><div class="tk-l">KAELYX</div><div class="tk-m"><div class="tk-t" style="animation-duration:${dur.toFixed(1)}s">${row}${row}</div></div></div>`}
+  return`<div class="tk"><div class="tk-l"><img src="/img/logo-sm.png" alt="" style="height:38px;margin-right:14px">KAELYX</div><div class="tk-m"><div class="tk-t" style="animation-duration:${dur.toFixed(1)}s">${row}${row}</div></div></div>`}
 
 /* effets */
 const now=()=>Date.now();
-const LOGO=()=>{const u=img(S.brand.logo);return u?`<img src="${u}" alt="" style="max-width:640px;max-height:360px">`:`<div class="bm"><b style="font-size:200px">KAELYX</b><span style="font-size:34px">ESPORT</span></div>`};
+const LOGO=()=>{const u=img(S.brand.logo)||'/img/logo.png';return`<div class="bm"><img src="${u}" alt="Kaelyx" style="max-width:760px;max-height:420px"><span style="font-size:34px;margin-top:10px">KAELYX ESPORT</span></div>`};
 function lSt(){const d=(Number(S.fx&&S.fx.stingerDur)||1.6)*1000,t=Number(S.fx&&S.fx.stinger)||0;if(!t||now()-t>d+300)return'';
   return`<div class="sg" data-t="${t}" style="--d:${d}ms"><i></i><i></i><i></i><div class="m">${LOGO()}</div></div>`}
 function lLa(){const d=(Number(S.fx&&S.fx.logoDur)||1.6)*1000,t=Number(S.fx&&S.fx.logo)||0;if(!t||now()-t>d+300)return'';

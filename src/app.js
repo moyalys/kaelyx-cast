@@ -234,7 +234,7 @@ P.casters=()=>card('Équipe au micro',S.casters.map((c,i)=>`<div class="li"><inp
 P.notes=()=>{const[a,b]=S.match.teams;return card('Préparation',`<div class="cols" style="gap:16px 22px"><label class="fld"><span class="lbl">${esc(a.name)}</span><textarea data-b="notes.a" placeholder="Joueurs, champions favoris, forme du moment…">${esc(S.notes.a)}</textarea></label><label class="fld"><span class="lbl">${esc(b.name)}</span><textarea data-b="notes.b" placeholder="Joueurs, points forts, historique…">${esc(S.notes.b)}</textarea></label></div>
   <label class="fld" style="margin-top:16px"><span class="lbl">Notes générales, transitions, partenaires à citer</span><textarea data-b="notes.g">${esc(S.notes.g)}</textarea></label>`)};
 
-P.identite=()=>card('Logo Kaelyx',`<p class="hint">PNG avec fond transparent conseillé. Sans logo, le texte KAELYX ESPORT est utilisé.</p><div class="row" style="max-width:520px"><label class="fld"><span class="lbl">Fichier</span><input type="file" accept="image/*" data-logo="brand"></label></div>${S.brand.logo?`<div class="btns">${B('Retirer le logo','logoClear','data-i="brand"','o')}</div>`:''}`);
+P.identite=()=>card('Logo Kaelyx',`<p class="hint">Le logo officiel Kaelyx est utilisé par défaut. Ajoutez un fichier ici seulement pour le remplacer (PNG avec fond transparent).</p><div class="row" style="max-width:520px"><label class="fld"><span class="lbl">Fichier</span><input type="file" accept="image/*" data-logo="brand"></label></div>${S.brand.logo?`<div class="btns">${B('Retirer le logo','logoClear','data-i="brand"','o')}</div>`:''}`);
 
 P.liens=()=>card('Sources navigateur',`<p class="hint">Dans OBS : <b>Sources › + › Navigateur</b>, collez le lien, largeur <b>1920</b>, hauteur <b>1080</b>. L'application doit rester ouverte pendant le live.</p>
   <table class="links"><tbody>${LINKS.map(([r,n,d])=>`<tr><td><b>${n}</b><div class="mu" style="font-size:12.5px">${d}</div></td><td><code>${url(r)}</code></td><td style="white-space:nowrap">${B('Copier','copy',`data-u="${url(r)}"`,'sm')} ${B('Aperçu','pvSet',`data-r="${r}"`,'sm o')}</td></tr>`).join('')}</tbody></table>`);
@@ -263,19 +263,27 @@ P.guide=()=>card('Mise en place',`<ol class="steps"><li>Ouvrez <b>KAELYX CAST ST
   card('Raccourcis clavier',`<div class="kb">${[['1 à 6','Changer de scène'],['Q / W','+1 équipe A / B'],['Maj + Q / W','−1 équipe A / B'],['S','Scoreboard'],['L','Envoyer / masquer le bandeau'],['T','Ticker'],['C','Barre casters'],['N','Segment suivant'],['Ctrl + K','Rechercher une action'],['Ctrl + Z','Annuler']].map(([k,l])=>`<div><kbd>${k}</kbd>${l}</div>`).join('')}</div>`);
 
 /* ---------- rendu ---------- */
+let navReady=false;
 function nav(){const pg=S.ui.page,u=img(S.brand.logo);
-  $('nav').innerHTML=`<div class="brand">${u?`<img src="${u}" alt="">`:'<span class="k">K</span>'}<div><b>KAELYX</b><small>CAST STUDIO</small></div></div>`+
+  $('nav').innerHTML=`<div class="brand"><img class="blogo" src="${u||'../overlay/img/logo-sm.png'}" alt="Kaelyx"><div><b>KAELYX</b><small>CAST STUDIO</small></div></div>`+
    NAV.map(([g,items])=>`<div class="grp">${g}</div>`+items.map(([k,l,i])=>`<button class="ni ${k===pg?'on':''}" data-act="go" data-p="${k}">${ico(i)}${l}${k==='lower'&&S.layers.lower?'<span class="dot"></span>':''}</button>`).join('')).join('')+
-   `<div class="sb-f"><button class="tb-s" data-act="palette">${ico('search')}<span>Rechercher</span><kbd>Ctrl K</kbd></button><span class="chip ${OBS.ok?'on':''}"><i></i>${OBS.ok?'OBS connecté':'OBS non connecté'}</span></div>`}
+   `<div class="sb-f"><button class="tb-s" data-act="palette">${ico('search')}<span>Rechercher</span><kbd>Ctrl K</kbd></button><span class="chip ${OBS.ok?'on':''}"><i></i>${OBS.ok?'OBS connecté':'OBS non connecté'}</span></div>`;
+  const sb=$('nav');if(!navReady){sb.querySelectorAll('.ni').forEach((n,i)=>n.style.setProperty('--i',i));setTimeout(()=>{navReady=true;sb.classList.add('ready')},900)}else sb.classList.add('ready')}
 function render(){
   const pg=PAGES[S.ui.page]?S.ui.page:'regie',m=PAGES[pg];
   nav();
   const y=$('main').scrollTop;
   $('main').innerHTML=`<div class="ph">${pg==='regie'?`<span class="chip phc ${OBS.ok?'on':''}"><i></i>${OBS.ok?'OBS connecté':'OBS non connecté'}</span>`:''}<div class="kick">${m.k}</div><h1>${m.t}</h1><p>${m.d}</p></div>`+P[pg]();
   $('main').scrollTop=y;
+  const mn=$('main');
+  if(enterNext){enterNext=false;mn.querySelectorAll('.ckbar,.main>.card,.rg>.card,.cols>.card').forEach((c,i)=>c.style.setProperty('--i',i));
+    mn.classList.remove('enter');void mn.offsetWidth;mn.classList.add('enter');clearTimeout(enterT);enterT=setTimeout(()=>mn.classList.remove('enter'),1400)}
+  /* petit rebond sur les chiffres qui viennent de changer */
+  mn.querySelectorAll('output, .ms b').forEach((o,i)=>{const k=(o.closest('[data-tot],.qs,.gc,.scr,.ms>div')||o).textContent.slice(0,24)+'|'+i,v=o.textContent;
+    const key=S.ui.page+i;if(prevVals[key]!==undefined&&prevVals[key]!==v)o.classList.add('bump');prevVals[key]=v});
   refresh();
 }
-let pvShown='';
+let pvShown='',enterNext=true,enterT,prevVals={};
 function refresh(){
   const ub=$('updBtn');if(ub){ub.hidden=!(UPD.state==='ready'||UPD.state==='downloading');ub.textContent=UPD.state==='ready'?`Mise à jour ${UPD.next} prête · installer`:`Mise à jour ${UPD.percent} %`;ub.disabled=UPD.state!=='ready'}
   const ut=$('updTxt');if(ut)ut.textContent=updText();
@@ -303,7 +311,7 @@ function armLower(){clearTimeout(ltTimer);const a=Number(S.lower.auto)||0;if(a>0
 function showLower(t,s){commit(S=>{if(t!==undefined){S.lower.title=t;S.lower.sub=s}S.layers.lower=true;S.lower.n=(S.lower.n||0)+1},true);armLower()}
 function goScene(s){commit(S=>S.program=s,true);if(OBS.ok&&S.obs.map[s])obsScene(S.obs.map[s])}
 const ACT={
-  go:d=>{S.ui.page=d.p;pvRoute=null;push();render();$('main').scrollTop=0},
+  go:d=>{S.ui.page=d.p;pvRoute=null;push();enterNext=true;render();$('main').scrollTop=0},
   win:d=>api.win(d.a),
   scene:d=>goScene(d.s),
   obsScene:d=>obsScene(d.n),

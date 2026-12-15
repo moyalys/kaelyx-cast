@@ -13,7 +13,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .bm{display:flex;flex-direction:column;align-items:center;gap:6px}
 .bm b{font:italic 400 110px/1 Anton,Impact,sans-serif;letter-spacing:.01em}
 .bm span{font:700 26px Inter,sans-serif;letter-spacing:.5em;color:#c98af0;margin-right:-.5em}
-.bm img{max-height:190px;max-width:520px}
+.bm img{max-height:190px;max-width:520px;filter:drop-shadow(0 0 30px rgba(153,51,204,.75))}
 .kick{font:700 38px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#d8b4f0;margin-top:46px}
 .big{font:italic 400 280px/1 Anton,Impact,sans-serif;text-transform:uppercase;text-shadow:0 0 60px rgba(153,51,204,.6)}
 .evt{font:italic 400 54px Anton,Impact,sans-serif;text-transform:uppercase;margin-top:18px}

@@ -10,7 +10,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 /* barre de titre */
 .tb{height:34px;display:flex;align-items:center;background:#111114;border-bottom:1px solid #2a2a31;-webkit-app-region:drag}
 .tb-l{display:flex;align-items:center;gap:10px;padding:0 14px;flex:1}
-.kmark{font:italic 800 18px var(--f);color:var(--vl)}
+.kmark{height:16px;width:auto;filter:drop-shadow(0 0 6px rgba(153,51,204,.8))}
 .tb-l b{font:italic 800 15px var(--f);letter-spacing:.04em}
 .tb-l small{color:var(--mu);font-size:12px}
 .chip{display:flex;align-items:center;gap:7px;margin-left:14px;padding:3px 10px;background:#1c1c21;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mu);clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
@@ -228,3 +228,69 @@ td:first-child input{text-align:left;min-width:150px}
 .updb{-webkit-app-region:no-drag;height:24px;margin-right:12px;padding:0 14px;border:0;background:linear-gradient(90deg,var(--v),var(--vl));color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
 .updb[hidden]{display:none}.updb:disabled{background:#3a2a46;cursor:default}
 .upd{display:flex;align-items:flex-end;gap:30px;flex-wrap:wrap}
+
+/* ================= animations du panneau ================= */
+@keyframes kIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes kSide{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+@keyframes glowP{0%,100%{box-shadow:0 0 0 rgba(153,51,204,0)}50%{box-shadow:0 0 22px rgba(153,51,204,.45)}}
+@keyframes dotP{0%{box-shadow:0 0 0 0 rgba(180,77,230,.7)}70%{box-shadow:0 0 0 9px rgba(180,77,230,0)}100%{box-shadow:0 0 0 0 rgba(180,77,230,0)}}
+@keyframes stripes{to{background-position:220px 0,0 0}}
+@keyframes shine{from{transform:translateX(-120%) skewX(-20deg)}to{transform:translateX(260%) skewX(-20deg)}}
+@keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.35);color:#fff;text-shadow:0 0 18px var(--vl)}100%{transform:scale(1)}}
+@keyframes popIn{from{opacity:0;transform:translateY(-10px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes tick{50%{opacity:.55}}
+/* entrée de page : en-tête puis cartes l'une après l'autre */
+.main.enter .ph{animation:kIn .45s cubic-bezier(.2,.8,.2,1) both}
+.main.enter .ckbar,.main.enter>.card,.main.enter .rg>.card,.main.enter .cols>.card{animation:kIn .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*55ms + 80ms)}
+.sb .ni{animation:kSide .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*22ms)}
+.sb.ready .ni{animation:none}
+/* menu */
+.ni{transition:background .2s,padding .2s,color .2s}
+.ni:hover{padding-left:19px}
+.ni svg{transition:transform .25s}
+.ni:hover svg{transform:scale(1.12)}
+.ni.on{background-size:200% 100%;background-image:linear-gradient(90deg,var(--v),var(--vl),var(--v));animation:none;filter:drop-shadow(0 0 10px rgba(153,51,204,.45))}
+.ni .dot{animation:tick 1.2s infinite}
+/* boutons */
+.btn{position:relative;overflow:hidden;transition:background .2s,transform .12s,filter .2s}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(1px) scale(.97)}
+.btn.v::after,.btn.on::after,.btn.v2::after,.updb::after{content:"";position:absolute;top:0;bottom:0;left:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent);transform:translateX(-120%) skewX(-20deg);pointer-events:none}
+.btn.v:hover::after,.btn.on:hover::after,.btn.v2:hover::after{animation:shine .7s ease-out}
+.updb{position:relative;overflow:hidden}
+.updb:not(:disabled)::after{animation:shine 2.4s ease-in-out infinite}
+.btn.on{filter:drop-shadow(0 0 8px rgba(153,51,204,.55))}
+/* interrupteurs */
+.sw i,.sw i::after{transition:all .28s cubic-bezier(.34,1.56,.64,1)}
+.sw:hover i{filter:brightness(1.2)}
+.sw.on i{box-shadow:0 0 12px rgba(153,51,204,.6)}
+/* cartes */
+.card{transition:border-color .25s}
+.card:hover{border-color:#45384f}
+.card::before{transition:width .3s}
+.card:hover::before{width:56px}
+.card.tr{background-size:220px 220px,auto;animation:stripes 6s linear infinite}
+.tile,.lay{transition:border-color .2s,background .2s,transform .15s}
+.tile:hover,.lay:hover{transform:translateY(-2px)}
+.tile.on,.lay.on{animation:glowP 2.6s ease-in-out infinite}
+.badge.on{animation:glowP 2s ease-in-out infinite}
+.ckbar{transition:border-color .2s,transform .15s}
+.ckbar:hover{transform:translateX(3px)}
+.lk{transition:color .2s,letter-spacing .2s}
+.lk:hover{letter-spacing:.18em}
+/* valeurs qui changent */
+output.bump,.ms b.bump{display:inline-block;animation:bump .45s cubic-bezier(.2,.8,.2,1)}
+.cdr .cd.run{animation:tick 2s ease-in-out infinite}
+.big.over{animation:tick .9s infinite}
+/* aperçu, palette, toast */
+.live{animation:dotP 1.8s infinite}
+.chip.on i{animation:dotP 1.8s infinite}
+.pv-f{transition:border-color .3s,box-shadow .3s}
+.pv-f:hover{border-color:var(--v);box-shadow:0 0 24px rgba(153,51,204,.25)}
+.pal:not([hidden]) .pal-b{animation:popIn .22s cubic-bezier(.2,.8,.2,1)}
+.toast{transition:opacity .3s,transform .35s cubic-bezier(.34,1.56,.64,1)}
+.cb{transition:background .2s,border-color .2s}
+.cb.on::after{animation:popIn .25s}
+
+.brand .blogo{width:62px;max-width:62px;max-height:none;height:auto;filter:drop-shadow(0 0 12px rgba(153,51,204,.7));animation:lgF 4s ease-in-out infinite}
+@keyframes lgF{0%,100%{transform:translateY(0);filter:drop-shadow(0 0 10px rgba(153,51,204,.55))}50%{transform:translateY(-2px);filter:drop-shadow(0 0 18px rgba(180,77,230,.9))}}
