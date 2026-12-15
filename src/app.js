@@ -2,7 +2,7 @@
 /* =========================================================
    KAELYX CAST STUDIO — interface de régie
    ========================================================= */
-const api = Object.assign({get:async()=>({state:null,port:3100,version:'dev'}),set(){},win(){},onWin(){},open(){},copy(){},exportCfg:async()=>false,importCfg:async()=>null,updGet:async()=>({supported:false,state:'idle'}),updCheck(){},updInstall(){},onUpd(){}},window.kcs||{});
+const api = Object.assign({twGet:async()=>'',twAuth:async()=>false,twClear(){},onTwToken(){},get:async()=>({state:null,port:3100,version:'dev'}),set(){},win(){},onWin(){},open(){},copy(){},exportCfg:async()=>false,importCfg:async()=>null,updGet:async()=>({supported:false,state:'idle'}),updCheck(){},updInstall(){},onUpd(){}},window.kcs||{});
 
 const SCENES=[['starting','Starting soon','Attente + compte à rebours','starting'],['live','En jeu','Overlay transparent','tout'],['pause','Pause','Retour dans…','pause'],['leaderboard','Classement','Points Fortnite','classement'],['winner','Victoire','Équipe gagnante','victoire'],['ending','Fin de live','Merci + réseaux','fin']];
 const fnSample=[['Kaelyx',[[1,8],[4,5],[2,6]]],['Équipe Nova',[[3,6],[1,9],[5,3]]],['Équipe Orion',[[2,7],[6,2],[1,7]]],['Équipe Vortex',[[5,4],[2,6],[8,1]]],['Équipe Helix',[[7,2],[3,5],[3,4]]],['Équipe Zenith',[[4,3],[9,1],[4,2]]],['Équipe Atlas',[[10,1],[5,3],[6,3]]],['Équipe Lumen',[[6,2],[8,2],[12,0]]]];
@@ -21,7 +21,8 @@ const DEF={
   pov:{visible:true,layout:'solo',main:0},
   fx:{stinger:0,logo:0,stingerDur:1.6,logoDur:1.6,alertDur:6,alert:null,stingerObs:''},
   sponsors:{visible:false,interval:8,items:[]},
-  goal:{visible:false,label:'Objectif subs',cur:0,max:50},
+  goal:{visible:false,label:'Objectif subs',cur:0,max:50,kind:'subs'},
+  twitch:{channel:'',clientId:'',alerts:{follow:true,sub:true,gift:true,bits:true,raid:true}},
   check:{items:[{t:'Sources navigateur ajoutées dans OBS et visibles',d:false},{t:'Micros et retours des casters testés',d:false},{t:'Équipes, joueurs et chaînes Twitch des POV renseignés',d:false}]},
   brand:{logo:''},
   fn:{kill:1,place:'1:10,2:7,3:5,4:4,5:3,6:2,7:1,8:1',games:3,teams:fnSample.map(([n,r])=>({name:n,res:r.map(([p,k])=>({p,k}))}))},
@@ -82,6 +83,105 @@ function obsConnect(){
 function obsClose(silent){if(OBS.ws){OBS.ws.onclose=null;try{OBS.ws.close()}catch(e){}}OBS.ws=null;OBS.ok=false;if(!silent)render()}
 function obsScene(name){if(!name)return;obsReq('SetCurrentProgramScene',{sceneName:name}).then(()=>{OBS.cur=name;refresh()}).catch(()=>toast('Scène OBS introuvable : '+name))}
 
+/* ---------- Twitch ----------
+   Chat public (sans compte) : sub, resub, subs offerts, bits, raid.
+   EventSub (compte autorisé) : follows. Même méthode que le Streampack Kaelyx. */
+const TW={chat:'off',follows:'off',login:'',chatErr:'',folErr:'',token:'',channel:'',recent:[]};
+let twIrc=null,twIrcT,twJoinT,twIrcRetry=0,twEs=null,twGen=0,twEsWatch,twEsT,twEsRetry=0,twMe=null,twCfgT;
+const twChan=c=>String(c||'').trim().toLowerCase().replace(/^.*twitch\.tv\//,'').replace(/^#/,'').replace(/[^a-z0-9_]/g,'');
+function twSet(p){Object.assign(TW,p);twPaint()}
+function twAlert(t){
+  if(S.twitch.alerts[t.type]===false)return;
+  TW.recent.unshift({...t,at:Date.now()});TW.recent.length=Math.min(TW.recent.length,20);
+  const g=S.goal,k=g.kind;
+  if((k==='subs'&&(t.type==='sub'||t.type==='gift'))||(k==='follows'&&t.type==='follow')||(k==='bits'&&t.type==='bits')){
+    g.cur=(Number(g.cur)||0)+(t.type==='gift'||t.type==='bits'?Number(t.amount)||1:1)}
+  qAlert({type:t.type,name:t.user,amount:t.type==='sub'?(t.amount>1?t.amount+' mois':''):t.type==='don'?t.amount:String(t.amount||'')});
+}
+/* file d'attente : une alerte à la fois à l'écran */
+const alertQ=[];let alertBusy=0;
+function qAlert(a){alertQ.push(a);nextAlert()}
+function nextAlert(){if(alertBusy>Date.now()||!alertQ.length)return;const a=alertQ.shift();S.fx.alert={...a,at:Date.now()};push();refresh();
+  const d=(Number(S.fx.alertDur)||6)*1000+600;alertBusy=Date.now()+d;setTimeout(nextAlert,d+20)}
+function twIrcConnect(){
+  clearTimeout(twIrcT);clearTimeout(twJoinT);
+  if(twIrc){const o=twIrc;twIrc=null;try{o.close()}catch(e){}}
+  if(!TW.channel)return twSet({chat:'off',chatErr:''});
+  twSet({chat:'connecting',chatErr:''});
+  const ws=twIrc=new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  ws.onopen=()=>{ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');ws.send('PASS SCHMOOPIIE');ws.send('NICK justinfan'+(10000+Math.floor(Math.random()*80000)));ws.send('JOIN #'+TW.channel);
+    twJoinT=setTimeout(()=>{if(twIrc===ws)twSet({chat:'error',chatErr:'Chaîne introuvable'})},10000)};
+  ws.onmessage=e=>String(e.data).split('\r\n').forEach(l=>{if(l)try{twOnIrc(ws,twParse(l))}catch(x){}});
+  ws.onclose=()=>{if(twIrc!==ws)return;twIrc=null;clearTimeout(twJoinT);twSet({chat:'connecting'});twIrcT=setTimeout(twIrcConnect,Math.min(30000,1000*2**twIrcRetry++))};
+  ws.onerror=()=>{};
+}
+const twUnesc=v=>v.replace(/\\(.)/g,(_,c)=>({s:' ',':':';','\\':'\\',r:'\r',n:'\n'}[c]??c));
+function twParse(line){const tags={};let prefix='',rest=line,trailing=null;
+  if(rest[0]==='@'){const i=rest.indexOf(' ');for(const kv of rest.slice(1,i).split(';')){const j=kv.indexOf('=');if(j>0)tags[kv.slice(0,j)]=twUnesc(kv.slice(j+1))}rest=rest.slice(i+1)}
+  if(rest[0]===':'){const i=rest.indexOf(' ');prefix=rest.slice(1,i);rest=rest.slice(i+1)}
+  const t=rest.indexOf(' :');if(t>=0){trailing=rest.slice(t+2);rest=rest.slice(0,t)}
+  const params=rest.split(' ').filter(Boolean);return{tags,prefix,command:params.shift(),params,trailing}}
+function twOnIrc(ws,m){const tg=m.tags;
+  switch(m.command){
+    case'PING':ws.send('PONG :'+(m.trailing||'tmi.twitch.tv'));break;
+    case'RECONNECT':ws.close();break;
+    case'ROOMSTATE':clearTimeout(twJoinT);twIrcRetry=0;if(TW.chat!=='connected')twSet({chat:'connected',chatErr:''});break;
+    case'NOTICE':if(/suspend|does not exist|banned/i.test(m.trailing||''))twSet({chat:'error',chatErr:m.trailing});break;
+    case'PRIVMSG':{const user=tg['display-name']||m.prefix.split('!')[0];if(Number(tg.bits)>0)twAlert({type:'bits',user,amount:Number(tg.bits)});break}
+    case'USERNOTICE':{const id=tg['msg-id'],user=tg['display-name']||tg.login||'';
+      if(id==='sub'||id==='resub')twAlert({type:'sub',user,amount:Number(tg['msg-param-cumulative-months'])||1});
+      else if(id==='subgift'&&!tg['msg-param-community-gift-id'])twAlert({type:'gift',user,amount:1});
+      else if(id==='submysterygift')twAlert({type:'gift',user,amount:Number(tg['msg-param-mass-gift-count'])||1});
+      else if(id==='raid')twAlert({type:'raid',user:tg['msg-param-displayName']||user,amount:Number(tg['msg-param-viewerCount'])||0});
+      break}
+  }}
+async function twHelix(url,opts={}){const r=await fetch('https://api.twitch.tv/helix'+url,{...opts,headers:{'Client-Id':twMe.clientId,Authorization:'Bearer '+TW.token,'Content-Type':'application/json'}});
+  const b=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(b.message||'HTTP '+r.status);e.status=r.status;throw e}return b}
+function twCloseEs(){twGen++;clearTimeout(twEsWatch);clearTimeout(twEsT);if(twEs){try{twEs.close()}catch(e){}twEs=null}}
+async function twFollows(){
+  twCloseEs();const gen=twGen;
+  if(!TW.token)return twSet({follows:'off',login:'',folErr:''});
+  if(!TW.channel)return twSet({follows:'waiting'});
+  try{
+    const v=await fetch('https://id.twitch.tv/oauth2/validate',{headers:{Authorization:'OAuth '+TW.token}});
+    if(gen!==twGen)return;
+    if(v.status===401){TW.token='';api.twClear();return twSet({follows:'expired',login:''})}
+    const info=await v.json();
+    if(!(info.scopes||[]).includes('moderator:read:followers'))return twSet({follows:'error',folErr:'Autorisation incomplète : reconnecte Twitch'});
+    twMe={clientId:info.client_id,userId:info.user_id,login:info.login};
+    let bid=twMe.userId;
+    if(TW.channel!==twMe.login){const r=await twHelix('/users?login='+encodeURIComponent(TW.channel));bid=r&&r.data&&r.data[0]&&r.data[0].id;if(!bid)return twSet({follows:'error',login:twMe.login,folErr:'Chaîne introuvable'})}
+    if(gen!==twGen)return;
+    twSet({follows:'connecting',login:twMe.login});twOpenEs('wss://eventsub.wss.twitch.tv/ws',gen,bid,true);
+  }catch(e){if(gen!==twGen)return;twSet({follows:'connecting'});twEsT=setTimeout(twFollows,Math.min(60000,2000*2**twEsRetry++))}
+}
+function twOpenEs(u,gen,bid,sub){const ws=new WebSocket(u);let ka=15;
+  const watch=()=>{clearTimeout(twEsWatch);twEsWatch=setTimeout(()=>{if(gen===twGen)twFollows()},(ka+10)*1000)};
+  ws.onmessage=async e=>{if(gen!==twGen)return ws.close();watch();let m;try{m=JSON.parse(e.data)}catch(x){return}
+    const type=m.metadata&&m.metadata.message_type;
+    if(type==='session_welcome'){ka=m.payload.session.keepalive_timeout_seconds||15;watch();const old=twEs;twEs=ws;if(old&&old!==ws)try{old.close()}catch(x){}
+      if(!sub)return twSet({follows:'connected',folErr:''});
+      try{await twHelix('/eventsub/subscriptions',{method:'POST',body:JSON.stringify({type:'channel.follow',version:'2',condition:{broadcaster_user_id:bid,moderator_user_id:twMe.userId},transport:{method:'websocket',session_id:m.payload.session.id}})});
+        twEsRetry=0;twSet({follows:'connected',folErr:''})}
+      catch(err){twSet({follows:'error',folErr:err.status===403?`Le compte ${twMe.login} doit être modérateur de ${TW.channel}`:err.message});twCloseEs()}}
+    else if(type==='notification'&&m.payload.subscription&&m.payload.subscription.type==='channel.follow')twAlert({type:'follow',user:m.payload.event.user_name||m.payload.event.user_login});
+    else if(type==='session_reconnect')twOpenEs(m.payload.session.reconnect_url,gen,bid,false);
+    else if(type==='revocation'){twSet({follows:'error',folErr:'Accès retiré par Twitch : reconnecte Twitch'});twCloseEs()}};
+  ws.onclose=()=>{if(gen!==twGen||twEs!==ws)return;twEs=null;twSet({follows:'connecting'});twEsT=setTimeout(twFollows,Math.min(60000,2000*2**twEsRetry++))};
+  ws.onerror=()=>{};if(!twEs)twEs=ws}
+function twConfigure(force){const c=twChan(S.twitch.channel);if(!force&&c===TW.channel)return;TW.channel=c;twIrcConnect();twFollows()}
+function twLogout(){const t=TW.token,id=twMe&&twMe.clientId;TW.token='';twMe=null;api.twClear();twCloseEs();twSet({follows:'off',login:'',folErr:''});
+  if(t&&id)fetch('https://id.twitch.tv/oauth2/revoke',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:id,token:t})}).catch(()=>{})}
+const TWL={off:['Non configuré',''],connecting:['Connexion…','wait'],connected:['Connecté','on'],error:['Erreur','err'],waiting:['En attente de la chaîne','wait'],expired:['Autorisation expirée','err']};
+function twChip(s){const[l,c]=TWL[s]||TWL.off;return`<span class="chip ${c==='on'?'on':''} ${c}"><i></i>${l}</span>`}
+function twStatusHTML(){return`<div class="tws"><div><span class="lbl">Sub, gift, bits, raid</span>${twChip(TW.chat)}${TW.chatErr?`<small>${esc(TW.chatErr)}</small>`:''}</div>
+  <div><span class="lbl">Follows</span>${twChip(TW.follows)}${TW.login?`<small>Compte : ${esc(TW.login)}</small>`:''}${TW.folErr?`<small class="e">${esc(TW.folErr)}</small>`:''}</div></div>`}
+const TWN={follow:'Follow',sub:'Sub',gift:'Subs offerts',bits:'Bits',raid:'Raid',don:'Don'};
+function twRecentHTML(){return TW.recent.length?TW.recent.map((a,i)=>`<div class="twr"><b>${TWN[a.type]||a.type}</b><span>${esc(a.user)}${a.amount&&a.type!=='follow'?' · '+esc(a.amount):''}</span><small>${new Date(a.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</small>${B('Rejouer','twReplay',`data-i="${i}"`,'sm')}</div>`).join(''):'<p class="hint" style="margin:0">Aucune alerte Twitch reçue depuis le lancement.</p>'}
+function twPaint(){const a=$('twStatus');if(a)a.innerHTML=twStatusHTML();const r=$('twRecent');if(r)r.innerHTML=twRecentHTML();
+  const c=$('twChip');if(c){const ok=TW.chat==='connected';c.classList.toggle('on',ok);c.querySelector('span').textContent=ok?'Twitch connecté':TW.channel?'Twitch : connexion…':'Twitch non configuré'}
+  if(S.ui.page==='regie'){const g=document.querySelector('[data-goal]');if(g)g.textContent=`${S.goal.label} · ${S.goal.cur} / ${S.goal.max}`}}
+
 /* ---------- navigation ---------- */
 const IC={
  radio:'<circle cx="12" cy="12" r="2"/><path d="M8 8a5.6 5.6 0 0 0 0 8M16 8a5.6 5.6 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>',
@@ -97,6 +197,7 @@ const IC={
  plug:'<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
  book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5"/>',
+ twitch:'<path d="M4 3h16v11l-4 4h-4l-3 3H7v-3H4z"/><path d="M10 8v4M15 8v4"/>',
  pov:'<rect x="3" y="5" width="18" height="12" rx="1"/><rect x="12" y="10" width="6" height="5"/><path d="M8 21h8"/>',
  bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
  badge:'<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/>',check:'<path d="M4 6h10M4 12h10M4 18h7M16 17l2 2 4-4"/>',
@@ -106,7 +207,7 @@ const ico=k=>`<svg viewBox="0 0 24 24">${IC[k]||''}</svg>`;
 const NAV=[
  ['EN DIRECT',[['regie','Régie','radio'],['pov','POV','pov'],['scenes','Scènes','screen'],['lower','Lower third','lower'],['ticker','Ticker','arrow'],['score','Scoreboard','chart'],['classement','Classement Fortnite','trophy'],['alertes','Alertes & stinger','bolt'],['conducteur','Conducteur','list']]],
  ['HABILLAGE',[['joueurs','Joueurs','users'],['casters','Casters','mic'],['infos','Infos & sponsors','star'],['notes','Notes casters','note'],['identite','Identité Kaelyx','badge']]],
- ['CONFIGURATION',[['liens','Liens OBS','link'],['obs','Connexion OBS','plug'],['reglages','Réglages','gear'],['checklist','Check-list','check'],['guide','Guide','book']]]
+ ['CONFIGURATION',[['twitch','Twitch','twitch'],['liens','Liens OBS','link'],['obs','Connexion OBS','plug'],['reglages','Réglages','gear'],['checklist','Check-list','check'],['guide','Guide','book']]]
 ];
 const LINKS=[['pov','POV des joueurs','Les streams Twitch des joueurs, mise en page pilotée depuis la régie.'],['alertes','Alertes','Follow, sub, raid, don… en haut de l\'écran.'],['stinger','Stinger','Transition logo Kaelyx plein écran, à mettre au-dessus de tout.'],['sponsors','Sponsors','Logos des sponsors en rotation.'],['objectif','Objectif','Barre d\'objectif (subs, follows…).'],['tout','Overlay complet','Tout l\'habillage qui suit la régie (scène + couches). Une seule source suffit.'],['scenes','Scènes plein écran','Starting soon, pause, victoire… suit la scène choisie dans la régie.'],['scoreboard','Scoreboard','Score du match (ou top 5 Fortnite), seul.'],['lower-third','Lower third','Bandeau seul.'],['ticker','Ticker','Bandeau défilant seul.'],['casters','Casters','Barre des casters seule.'],['starting','Starting soon','Scène fixe, à mettre dans votre scène OBS « Starting ».'],['pause','Pause','Scène fixe.'],['classement','Classement','Scène fixe du classement Fortnite.'],['victoire','Victoire','Scène fixe.'],['fin','Fin de live','Scène fixe avec vos réseaux.']];
 const url=r=>`http://localhost:${PORT}/${r}`;
@@ -116,6 +217,7 @@ const PAGES={
  alertes:{k:'En direct',t:'Alertes & stinger',d:'Transitions logo et alertes de la communauté (follow, sub, raid, don…).',r:'alertes'},
  joueurs:{k:'Habillage',t:'Joueurs',d:'Les joueurs utilisés pour les POV et les bandeaux. Renseignez leur chaîne Twitch pour afficher leur POV.',r:'pov'},
  infos:{k:'Habillage',t:'Infos & sponsors',d:'Logos des sponsors en rotation et barre d\'objectif du stream.',r:'sponsors'},
+ twitch:{k:'Configuration',t:'Twitch',d:'Les alertes de votre chaîne arrivent toutes seules à l\'écran : follow, sub, subs offerts, bits et raid.',r:'alertes'},
  checklist:{k:'Configuration',t:'Check-list',d:'Les points à vérifier avant chaque live.',r:'tout'},
  scenes:{k:'En direct',t:'Scènes',d:'Les écrans plein format du live. Associez chaque scène à une scène OBS pour basculer les deux en un clic.',r:'scenes'},
  lower:{k:'En direct',t:'Lower third',d:'Bandeaux d\'information en bas à gauche : nom des casters, annonces, appels à l\'action.',r:'lower-third'},
@@ -174,7 +276,7 @@ P.regie=()=>{const left=S.check.items.filter(i=>!i.d).length;
  card('Score',`${SW('layers.score','Visible')}<div class="gc mt"><span class="lbl">Game en cours</span><span class="chips">${B('−','gameNo','data-d="-1" aria-label="Game précédente"','ic')}<output>${S.match.gameNo}</output>${B('+','gameNo','data-d="1" aria-label="Game suivante"','ic v')}</span></div>${miniScore()}<div class="r">${LK('Tout le scoreboard',S.match.game==='fortnite'?'classement':'score')}</div>`)+
  card('Bandeaux & alertes',`${SW('layers.ticker','Ticker visible')}<span class="lbl mt">Alerte de test</span><div class="chips">${ALERTS.map(([k,l])=>B(l,'alert',`data-k="${k}"`,'sm')).join('')}</div>`,LK('Réglages','alertes'))+
  card('Scène à l\'antenne',`<div class="chips">${SCENES.map(([k,l],i)=>B(l,'scene',`data-s="${k}" title="Touche ${i+1}"`,'sm '+(S.program===k?'on':''))).join('')}</div>${OBS.ok?`<span class="lbl mt">Scènes OBS</span><div class="chips">${OBS.scenes.map(n=>B(esc(n),'obsScene',`data-n="${esc(n)}"`,'sm '+(n===OBS.cur?'on':''))).join('')}</div>`:''}<div class="mt">${SW('layers.casters','Barre casters visible')}</div>`,LK('Scènes','scenes'))+
- card('Sponsors & objectif',`${SW('sponsors.visible','Sponsors visibles')}<div class="mt">${SW('goal.visible','Objectif visible')}</div><div class="gc mt"><span class="lbl">${esc(S.goal.label)} · ${S.goal.cur} / ${S.goal.max}</span><span class="chips">${B('−','goal','data-d="-1" aria-label="Retirer"','ic')}${B('+','goal','data-d="1" aria-label="Ajouter"','ic v')}</span></div>`,LK('Réglages','infos'))+
+ card('Sponsors & objectif',`${SW('sponsors.visible','Sponsors visibles')}<div class="mt">${SW('goal.visible','Objectif visible')}</div><div class="gc mt"><span class="lbl" data-goal>${esc(S.goal.label)} · ${S.goal.cur} / ${S.goal.max}</span><span class="chips">${B('−','goal','data-d="-1" aria-label="Retirer"','ic')}${B('+','goal','data-d="1" aria-label="Ajouter"','ic v')}</span></div>`,LK('Réglages','infos'))+
  card('Conducteur',rosNow()+`<div class="btns">${S.ros.idx<0?B('Démarrer','rosStart','','v sm'):B('Précédent','rosPrev','','sm')+B('Suivant','rosNext','','v sm')}</div>`,LK('Déroulé','conducteur'))+
  `</div>`};
 P.scenes=()=>card('Scènes',`<p class="hint">Cliquez une scène pour la mettre à l'antenne (touches <b>1</b> à <b>6</b>).${OBS.ok?' Si une scène OBS est associée, OBS bascule aussi.':' Connectez OBS pour associer vos scènes OBS.'}</p>${sceneTiles()}`)+
@@ -226,7 +328,18 @@ P.alertes=()=>card('Stinger',`<div class="row">${F('Durée (secondes)','fx.sting
   <div class="btns">${B('Afficher l\'alerte','alertManual','','v')}</div><p class="hint" style="margin-top:12px">Les alertes Twitch automatiques ne sont pas encore branchées : utilisez l'alerte manuelle pour remercier un viewer à l'antenne.</p>`);
 P.infos=()=>card('Sponsors',`<div class="row"><label class="fld"><span class="lbl">Ajouter un logo</span><input type="file" accept="image/*" data-logo="sp"></label>${F('Rotation (secondes)','sponsors.interval','type="number" min="3" max="60" data-num')}</div>
   ${S.sponsors.items.map((s,i)=>`<div class="li sp"><span class="spl"><img src="${img(s.logo)}" alt=""></span><input data-b="sponsors.items.${i}.name" value="${esc(s.name)}" aria-label="Nom du sponsor">${X('sponsors.items',i)}</div>`).join('')||'<p class="hint">Aucun sponsor pour l\'instant.</p>'}`,SW('sponsors.visible','Visibles'))+
- card('Objectif',`<div class="row">${F('Libellé','goal.label')}${F('Valeur actuelle','goal.cur','type="number" min="0" data-num')}${F('Objectif','goal.max','type="number" min="1" data-num')}</div><div class="btns">${B('−1','goal','data-d="-1"')}${B('+1','goal','data-d="1"','v')}${B('+5','goal','data-d="5"','v')}</div>`,SW('goal.visible','Visible'));
+ card('Objectif',`<div class="row">${SEL('Compté automatiquement','goal.kind',[['subs','Subs (Twitch)'],['follows','Follows (Twitch)'],['bits','Bits (Twitch)'],['manuel','À la main']])}${F('Libellé','goal.label')}${F('Valeur actuelle','goal.cur','type="number" min="0" data-num')}${F('Objectif','goal.max','type="number" min="1" data-num')}</div><div class="btns">${B('−1','goal','data-d="-1"')}${B('+1','goal','data-d="1"','v')}${B('+5','goal','data-d="5"','v')}</div>`,SW('goal.visible','Visible'));
+P.twitch=()=>card('Chaîne',`<p class="hint">Le nom de la chaîne suffit pour les <b>subs, resubs, subs offerts, bits et raids</b>. Aucun compte n'est nécessaire.</p>
+  <div class="row" style="max-width:520px">${F('Chaîne Twitch','twitch.channel','placeholder="ex. kaelyx_esport" data-tw')}</div><div id="twStatus">${twStatusHTML()}</div>`)+
+ card('Follows',`<p class="hint">Les follows demandent une autorisation Twitch, à faire une seule fois.</p>
+  <ol class="steps"><li>Sur <b>dev.twitch.tv/console</b>, ouvre ton application Twitch (celle du Streampack convient) ou crée-en une : <i>Register Your Application</i>, catégorie <b>Broadcaster Suite</b>, type de client <b>Public</b>.</li>
+  <li>Dans <b>OAuth Redirect URLs</b>, ajoute exactement : <code class="cp">http://localhost:${PORT}/twitch-auth</code> ${B('Copier','copy',`data-u="http://localhost:${PORT}/twitch-auth"`,'sm o')}</li>
+  <li>Colle le <b>Client ID</b> ci-dessous, puis clique sur <b>Connecter Twitch</b>. Connecte-toi avec le compte de la chaîne ou d'un modérateur.</li></ol>
+  <div class="row" style="max-width:520px;margin-top:16px">${F('Client ID','twitch.clientId','placeholder="Client ID de ton application Twitch"')}</div>
+  <div class="btns">${TW.token?B('Déconnecter Twitch','twLogout','','d'):B('Connecter Twitch','twConnect','','v')}</div>`)+
+ card('Alertes affichées',`<div class="chips" style="gap:18px 26px">${[['follow','Follow'],['sub','Sub et resub'],['gift','Subs offerts'],['bits','Bits'],['raid','Raid']].map(([k,l])=>SW('twitch.alerts.'+k,l)).join('')}</div>
+  <p class="hint" style="margin-top:14px">Les alertes s'affichent une par une, chacune pendant ${Number(S.fx.alertDur)||6} secondes (réglable dans Alertes & stinger). Les dons ne passent pas par Twitch : utilise l'alerte manuelle.</p>`)+
+ card('Dernières alertes',`<div id="twRecent">${twRecentHTML()}</div>`);
 P.checklist=()=>card('Avant le live',`${S.check.items.map((c,i)=>`<div class="li ck ${c.d?'done':''}"><button class="cb ${c.d?'on':''}" data-act="checkT" data-i="${i}" aria-label="Cocher"></button><input data-b="check.items.${i}.t" value="${esc(c.t)}" aria-label="Point à vérifier">${X('check.items',i)}</div>`).join('')}
   <div class="btns">${B('Ajouter un point','add','data-p="check.items"','o')}${B('Tout décocher','checkReset')}</div>`);
 P.casters=()=>card('Équipe au micro',S.casters.map((c,i)=>`<div class="li"><input data-b="casters.${i}.name" value="${esc(c.name)}" aria-label="Nom"><input data-b="casters.${i}.handle" value="${esc(c.handle)}" aria-label="Pseudo ou réseau">${B('Bandeau','casterLower',`data-i="${i}"`,'sm')}${X('casters',i)}</div>`).join('')+`<div class="btns">${B('Ajouter un caster','add','data-p="casters"','o')}</div>`,SW('layers.casters','Barre affichée'));
@@ -267,8 +380,8 @@ let navReady=false;
 function nav(){const pg=S.ui.page,u=img(S.brand.logo);
   $('nav').innerHTML=`<div class="brand"><img class="blogo" src="${u||'../overlay/img/logo-sm.png'}" alt="Kaelyx"><div><b>KAELYX</b><small>CAST STUDIO</small></div></div>`+
    NAV.map(([g,items])=>`<div class="grp">${g}</div>`+items.map(([k,l,i])=>`<button class="ni ${k===pg?'on':''}" data-act="go" data-p="${k}">${ico(i)}${l}${k==='lower'&&S.layers.lower?'<span class="dot"></span>':''}</button>`).join('')).join('')+
-   `<div class="sb-f"><button class="tb-s" data-act="palette">${ico('search')}<span>Rechercher</span><kbd>Ctrl K</kbd></button><span class="chip ${OBS.ok?'on':''}"><i></i>${OBS.ok?'OBS connecté':'OBS non connecté'}</span></div>`;
-  const sb=$('nav');if(!navReady){sb.querySelectorAll('.ni').forEach((n,i)=>n.style.setProperty('--i',i));setTimeout(()=>{navReady=true;sb.classList.add('ready')},900)}else sb.classList.add('ready')}
+   `<div class="sb-f"><button class="tb-s" data-act="palette">${ico('search')}<span>Rechercher</span><kbd>Ctrl K</kbd></button><span class="chip ${OBS.ok?'on':''}"><i></i>${OBS.ok?'OBS connecté':'OBS non connecté'}</span><span class="chip" id="twChip"><i></i><span>Twitch</span></span></div>`;
+  setTimeout(twPaint);const sb=$('nav');if(!navReady){sb.querySelectorAll('.ni').forEach((n,i)=>n.style.setProperty('--i',i));setTimeout(()=>{navReady=true;sb.classList.add('ready')},900)}else sb.classList.add('ready')}
 function render(){
   const pg=PAGES[S.ui.page]?S.ui.page:'regie',m=PAGES[pg];
   nav();
@@ -361,13 +474,18 @@ const ACT={
   resetAll:()=>{const b=$('rstBtn');if(Date.now()-rstArm>4000){rstArm=Date.now();b.textContent='Cliquez encore pour confirmer';return}const ob=S.obs;commit(()=>{S=clone(DEF);S.obs=ob},true);toast('Studio réinitialisé · Ctrl+Z pour annuler')},
   undo:()=>{if(!U.length)return toast('Rien à annuler');S=merge(DEF,JSON.parse(U.pop()));push();render();toast('Action annulée')},
   palette:()=>openPal(),
+  twConnect:async()=>{const id=String(S.twitch.clientId||'').trim();if(!id)return toast('Colle d\'abord le Client ID');if(!TW.channel)return toast('Écris d\'abord le nom de la chaîne');
+    if(await api.twAuth(id))toast('Autorise KAELYX CAST STUDIO dans ton navigateur');else toast('Client ID invalide')},
+  twLogout:()=>{twLogout();render();toast('Twitch déconnecté')},
+  twReplay:d=>{const a=TW.recent[d.i];if(a)qAlert({type:a.type,name:a.user,amount:a.type==='sub'?(a.amount>1?a.amount+' mois':''):String(a.amount||'')})},
   updCheck:()=>{api.updCheck();if(UPD.supported)toast('Recherche de mise à jour…')},
   updInstall:()=>api.updInstall()
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const f=ACT[b.dataset.act];if(f)f(b.dataset)});
 document.addEventListener('focusin',e=>{if(e.target.matches('[data-b]'))snap()});
 function bindVal(el){let v=el.type==='checkbox'?el.checked:el.value;if(el.dataset.num!==undefined)v=v===''?'':Number(v);setP(S,el.dataset.b,v);push()}
-document.addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-b]')||el.dataset.rb!==undefined||el.tagName==='SELECT')return;bindVal(el);refresh()});
+document.addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-b]')||el.dataset.rb!==undefined||el.tagName==='SELECT')return;bindVal(el);refresh();
+  if(el.dataset.tw!==undefined){clearTimeout(twCfgT);twCfgT=setTimeout(()=>twConfigure(),900)}});
 document.addEventListener('change',e=>{const el=e.target;
   if(el.id==='pvSel'){pvRoute=el.value;refresh();return}
   if(el.matches('[data-b]')&&(el.dataset.rb!==undefined||el.tagName==='SELECT')){snap();bindVal(el);el.dataset.rb!==undefined?render():refresh();return}
@@ -425,12 +543,14 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ---------- démarrage ---------- */
+api.onTwToken(t=>{TW.token=t||'';twFollows().then(()=>{if(S.ui.page==='twitch')render()});toast('Twitch connecté')});
 api.onUpd(u=>{const was=UPD.state;UPD=u;(was!==u.state&&S.ui.page==='reglages')?render():refresh()});
 api.updGet().then(u=>{UPD=u||UPD;refresh()});
 api.get().then(r=>{
   S=merge(DEF,r.state||{});PORT=r.port||3100;$('ver').textContent='v'+(r.version||'1.0.0');
   push();render();
   if(S.obs.auto)obsConnect();
+  api.twGet().then(t=>{TW.token=t||'';twConfigure(true)});
   setInterval(tick,250);
 });
 }

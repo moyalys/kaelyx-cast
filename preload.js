@@ -11,5 +11,9 @@ contextBridge.exposeInMainWorld('kcs', {
   updGet: () => ipcRenderer.invoke('update:get'),
   updCheck: () => ipcRenderer.send('update:check'),
   updInstall: () => ipcRenderer.send('update:install'),
-  onUpd: f => ipcRenderer.on('update:state', (e, u) => f(u))
+  onUpd: f => ipcRenderer.on('update:state', (e, u) => f(u)),
+  twGet: () => ipcRenderer.invoke('twitch:get'),
+  twAuth: id => ipcRenderer.invoke('twitch:auth', id),
+  twClear: () => ipcRenderer.send('twitch:clear'),
+  onTwToken: f => ipcRenderer.on('twitch:token', (e, t) => f(t))
 });

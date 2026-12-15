@@ -294,3 +294,17 @@ output.bump,.ms b.bump{display:inline-block;animation:bump .45s cubic-bezier(.2,
 
 .brand .blogo{width:62px;max-width:62px;max-height:none;height:auto;filter:drop-shadow(0 0 12px rgba(153,51,204,.7));animation:lgF 4s ease-in-out infinite}
 @keyframes lgF{0%,100%{transform:translateY(0);filter:drop-shadow(0 0 10px rgba(153,51,204,.55))}50%{transform:translateY(-2px);filter:drop-shadow(0 0 18px rgba(180,77,230,.9))}}
+/* Twitch */
+.tws{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:6px}
+.tws>div{background:#1c1c20;border:1px solid #303037;padding:14px 16px}
+.tws .lbl{margin-bottom:8px}
+.tws .chip{display:inline-flex;margin:0;padding:6px 12px}
+.tws small{display:block;margin-top:8px;color:var(--mu);font-size:12.5px}
+.tws small.e{color:#ff9fb1}
+.chip.wait i{background:#e6b84d;animation:tick 1s infinite}
+.chip.err{color:#ffc9d3}.chip.err i{background:var(--red)}
+.steps code.cp{font:13px Consolas,monospace;color:#e0c6f2;background:#18181c;padding:2px 8px;user-select:text}
+.twr{display:grid;grid-template-columns:120px minmax(0,1fr) 60px auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #303037}
+.twr:last-child{border:0}
+.twr b{font:italic 800 18px var(--f);text-transform:uppercase;color:var(--vl)}
+.twr small{color:var(--mu)}

@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, shell, clipboard, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, clipboard, dialog, safeStorage } = require('electron');
+const crypto = require('crypto');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -31,7 +32,7 @@ function broadcast() {
 /* ---------- serveur local des overlays ---------- */
 const OV = path.join(__dirname, 'overlay');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
-const ROUTES = ['pov', 'alertes', 'stinger', 'sponsors', 'objectif', 'tout', 'scenes', 'scoreboard', 'lower-third', 'ticker', 'casters', 'classement', 'starting', 'pause', 'victoire', 'fin'];
+const ROUTES = ['twitch-auth', 'pov', 'alertes', 'stinger', 'sponsors', 'objectif', 'tout', 'scenes', 'scoreboard', 'lower-third', 'ticker', 'casters', 'classement', 'starting', 'pause', 'victoire', 'fin'];
 
 function serve(req, res) {
   const url = new URL(req.url, 'http://localhost');
@@ -45,9 +46,22 @@ function serve(req, res) {
     req.on('close', () => { clearInterval(ka); clients.delete(res); });
     return;
   }
+  if (p === '/api/twitch/token' && req.method === 'POST') {
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 1e5) req.destroy(); });
+    req.on('end', () => {
+      let b = {}; try { b = JSON.parse(body); } catch (e) {}
+      const ok = twAuth && b.state === twAuth.value && Date.now() < twAuth.until && typeof b.token === 'string' && b.token.length < 200;
+      if (ok) { twAuth = null; writeToken(b.token); if (win && !win.isDestroyed()) win.webContents.send('twitch:token', b.token); }
+      res.writeHead(ok ? 200 : 403, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(ok ? { ok: true } : { error: 'Lien expiré : relance la connexion depuis KAELYX CAST STUDIO.' }));
+    });
+    return;
+  }
   if (p === '/state') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(state || {})); }
   let file = null;
-  if (p === '/' || ROUTES.includes(p.slice(1))) file = path.join(OV, 'overlay.html');
+  if (p === '/twitch-auth') file = path.join(OV, 'twitch-auth.html');
+  else if (p === '/' || ROUTES.includes(p.slice(1))) file = path.join(OV, 'overlay.html');
   else {
     const f = path.normalize(path.join(OV, p));
     if (f.startsWith(OV) && fs.existsSync(f) && fs.statSync(f).isFile()) file = f;
@@ -78,6 +92,32 @@ function createWindow() {
   win.on('unmaximize', () => win.webContents.send('win:state', false));
 }
 
+/* ---------- Twitch : jeton chiffré par Windows (DPAPI) ---------- */
+const TOKEN_FILE = () => path.join(app.getPath('userData'), 'twitch-token.json');
+let twAuth = null; // code à usage unique pour le retour de l'autorisation
+function readToken() {
+  try {
+    const f = JSON.parse(fs.readFileSync(TOKEN_FILE(), 'utf8'));
+    if (f.enc) return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(Buffer.from(f.enc, 'base64')) : '';
+    return f.token || '';
+  } catch (e) { return ''; }
+}
+function writeToken(t) {
+  if (!t) { try { fs.unlinkSync(TOKEN_FILE()); } catch (e) {} return; }
+  const body = safeStorage.isEncryptionAvailable() ? { enc: safeStorage.encryptString(t).toString('base64') } : { token: t };
+  try { fs.writeFileSync(TOKEN_FILE(), JSON.stringify(body), { mode: 0o600 }); } catch (e) {}
+}
+ipcMain.handle('twitch:get', () => readToken());
+ipcMain.on('twitch:clear', () => writeToken(''));
+ipcMain.handle('twitch:auth', (e, clientId) => {
+  if (!/^[a-z0-9]{10,40}$/i.test(String(clientId || ''))) return false;
+  twAuth = { value: crypto.randomBytes(16).toString('hex'), until: Date.now() + 10 * 60000 };
+  const u = new URL('https://id.twitch.tv/oauth2/authorize');
+  u.search = new URLSearchParams({ client_id: clientId, redirect_uri: `http://localhost:${port}/twitch-auth`, response_type: 'token',
+    scope: 'moderator:read:followers', state: twAuth.value, force_verify: 'true' });
+  shell.openExternal(u.href);
+  return true;
+});
 ipcMain.handle('state:get', () => ({ state, port, version: app.getVersion() }));
 ipcMain.handle('update:get', () => upd);
 ipcMain.on('update:check', () => checkUpdates(true));
@@ -152,13 +192,13 @@ function setupUpdates() {
 
 function splashHtml() {
   let logo = '';
-  try { logo = 'data:image/png;base64,' + fs.readFileSync(ICON).toString('base64'); } catch (e) {}
+  try { logo = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'overlay', 'img', 'logo.png')).toString('base64'); } catch (e) {}
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>
   html,body{margin:0;height:100%;overflow:hidden;user-select:none;-webkit-app-region:drag}
   body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font:600 14px/1.3 'Segoe UI',system-ui,sans-serif;color:#F3F1F1;
     background:radial-gradient(420px 300px at 50% 30%,rgba(153,51,204,.45),rgba(86,28,115,.2) 50%,transparent 75%),#1b1b1f}
   body::before{content:'';position:absolute;inset:0;border:1px solid rgba(201,204,209,.18);pointer-events:none}
-  img{width:110px;height:110px;animation:float 2.4s ease-in-out infinite;filter:drop-shadow(0 0 24px rgba(153,51,204,.6))}
+  img{width:170px;height:auto;animation:float 2.4s ease-in-out infinite;filter:drop-shadow(0 0 24px rgba(153,51,204,.6))}
   @keyframes float{50%{transform:translateY(-6px) scale(1.03)}}
   h1{margin:0;font:italic 800 21px/1 'Segoe UI',sans-serif;letter-spacing:.08em;text-transform:uppercase}
   #s{color:#C9CCD1;min-height:18px;text-align:center;padding:0 20px}

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Twitch · KAELYX CAST STUDIO</title>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+html,body{margin:0;height:100%}
+body{display:grid;place-items:center;background:radial-gradient(600px 400px at 50% 30%,rgba(153,51,204,.35),transparent 70%),#1b1b1f;color:#ededf1;font:16px/1.5 Inter,'Segoe UI',sans-serif;text-align:center}
+img{width:150px;filter:drop-shadow(0 0 24px rgba(153,51,204,.7))}
+h1{font:italic 800 40px/1 'Barlow Condensed',Impact,sans-serif;text-transform:uppercase;margin:22px 0 10px}
+p{color:#b9b9c4;margin:0;max-width:460px}
+</style></head>
+<body><div><img src="/img/logo.png" alt="Kaelyx"><h1 id="t">Connexion…</h1><p id="d"></p></div>
+<script>
+(async()=>{
+  const h=new URLSearchParams(location.hash.slice(1)),q=new URLSearchParams(location.search);
+  history.replaceState(null,'',location.pathname);
+  const done=(t,d)=>{document.getElementById('t').textContent=t;document.getElementById('d').textContent=d||''};
+  if(!h.get('access_token'))return done('Connexion annulée',q.get('error_description')||'Tu peux fermer cette page.');
+  try{
+    const r=await fetch('/api/twitch/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:h.get('access_token'),state:h.get('state')})});
+    const b=await r.json().catch(()=>({}));
+    if(!r.ok)return done('Échec',b.error||'');
+    done('Twitch connecté','Les follows arrivent maintenant dans KAELYX CAST STUDIO. Tu peux fermer cette page.');
+  }catch(e){done('Échec','KAELYX CAST STUDIO doit être ouvert pendant la connexion.')}
+})();
+</script></body></html>
