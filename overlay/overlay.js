@@ -59,7 +59,9 @@ function lLa(){const d=(Number(S.fx&&S.fx.logoDur)||1.6)*1000,t=Number(S.fx&&S.f
   return`<div class="la" data-t="${t}" style="--d:${d}ms"><span class="fl"></span><div class="m">${LOGO()}</div></div>`}
 const ALT={follow:a=>'Nouveau follow',sub:a=>'Nouvel abonné'+(a?' · '+a:''),gift:a=>(a||1)+' subs offerts',bits:a=>(a||'')+' bits',raid:a=>'Raid · '+(a||'')+' viewers',don:a=>'Don'+(a?' · '+a:'')};
 function lAl(){const a=S.fx&&S.fx.alert;if(!a)return'';const d=(Number(S.fx.alertDur)||6)*1000;if(now()-a.at>d)return'';
-  return`<div class="al" data-t="${a.at}" style="--d:${d}ms"><small>${esc((ALT[a.type]||ALT.follow)(a.amount))}</small><b>${esc(a.name)}</b><span>Merci pour le soutien !</span></div>`}
+  const u=img(S.brand.logo)||'/img/logo.png';
+  const sp=Array.from({length:18},(_,i)=>{const g=i/18*Math.PI*2,r=170+(i%3)*60;return`<span class="sp" style="--i:${i};--x:${Math.round(Math.cos(g)*r*2.1)}px;--y:${Math.round(Math.sin(g)*r)}px"></span>`}).join('');
+  return`<div class="al" data-t="${a.at}" style="--d:${d}ms"><div class="alw"><div class="alc"><span class="alk"><img src="${u}" alt=""></span><div><small>${esc((ALT[a.type]||ALT.follow)(a.amount))}</small><b>${esc(a.name)}</b><span>Merci pour le soutien !</span></div></div></div>${sp}</div>`}
 function lSp(){const sp=S.sponsors;if(!sp||!sp.visible)return'';const it=sp.items.filter(x=>img(x.logo));if(!it.length)return'';
   const i=Math.floor(now()/((Number(sp.interval)||8)*1000))%it.length;
   return`<div class="spn"><small>Partenaire</small><div><img src="${img(it[i].logo)}" alt="${esc(it[i].name)}" data-i="${i}"></div></div>`}

@@ -94,13 +94,25 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .la{position:absolute;inset:0;overflow:hidden}
 .la .fl{position:absolute;left:50%;top:50%;width:2400px;height:2400px;margin:-1200px 0 0 -1200px;border-radius:50%;background:radial-gradient(circle,#9933cc 0 30%,#3d1559 45%,#0b0710 62%);transform:scale(0);animation:laf var(--d) cubic-bezier(.7,0,.3,1) forwards}
 @keyframes laf{0%{transform:scale(0)}40%,60%{transform:scale(1)}100%{transform:scale(1.4);opacity:0}}
-/* alertes */
-.al{position:absolute;left:50%;top:70px;transform:translateX(-50%);min-width:640px;text-align:center;padding:26px 60px 30px;background:rgba(12,10,16,.95);border-top:6px solid #9933cc;box-shadow:0 0 80px rgba(153,51,204,.45);clip-path:polygon(24px 0,100% 0,calc(100% - 24px) 100%,0 100%);animation:alIn .6s cubic-bezier(.2,.8,.2,1),alOut .5s calc(var(--d) - .5s) forwards}
-.al small{display:block;font:800 24px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#c98af0}
-.al b{display:block;font:italic 400 86px/1.05 Anton,Impact,sans-serif;text-transform:uppercase;margin:10px 0 6px}
-.al span{font:600 26px Inter,sans-serif;color:#d9c9e6}
-@keyframes alIn{from{transform:translate(-50%,-60px) scale(.9);opacity:0}}
-@keyframes alOut{to{transform:translate(-50%,-40px);opacity:0}}
+/* alertes : carte 3D oblique + lumière qui fait le tour du contour */
+@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
+.al{position:absolute;left:50%;top:70px;transform:translateX(-50%)}
+.alw{perspective:1150px;filter:drop-shadow(0 0 14px rgba(201,138,240,.75)) drop-shadow(0 0 46px rgba(153,51,204,.55))}
+.alc{position:relative;display:flex;align-items:center;gap:46px;padding:40px 130px 40px 96px;transform-origin:50% 0;
+ clip-path:polygon(64px 0,100% 0,calc(100% - 64px) 100%,0 100%);
+ background:conic-gradient(from var(--a),rgba(201,138,240,.4) 0 60%,#9933cc 72%,#fff 81%,#c98af0 86%,rgba(201,138,240,.4) 96%);
+ animation:alFlip var(--d) cubic-bezier(.2,.9,.3,1.2) both,alRun 2.2s linear infinite}
+.alc::before{content:"";position:absolute;inset:8px;clip-path:polygon(59px 0,100% 0,calc(100% - 59px) 100%,0 100%);background:linear-gradient(135deg,#2a1338,#120c18 60%)}
+.alc>*{position:relative}
+.alk{flex:none;display:grid;place-items:center}
+.alk img{width:150px;filter:drop-shadow(0 0 26px rgba(153,51,204,.9))}
+.alc small{display:block;font:800 30px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#c98af0;margin-bottom:20px}
+.alc b{display:block;font:italic 400 110px/1.05 Anton,Impact,sans-serif;text-transform:uppercase;white-space:nowrap;margin:0 0 10px}
+.alc span{font:600 28px Inter,sans-serif;color:#ddd0e8}
+.al .sp{position:absolute;left:50%;top:50%;width:13px;height:13px;border-radius:50%;background:#e9c8ff;box-shadow:0 0 18px #c98af0;opacity:0;animation:alSp var(--d) ease-out both;animation-delay:calc(var(--d)*.06 + var(--i)*30ms)}
+@keyframes alFlip{0%{transform:rotateX(-100deg);opacity:0}10%{transform:rotateX(12deg);opacity:1}15%,86%{transform:rotateX(0);opacity:1}94%,100%{transform:rotateX(90deg);opacity:0}}
+@keyframes alRun{to{--a:360deg}}
+@keyframes alSp{0%{opacity:0;transform:translate(0,0)}3%{opacity:1}22%,100%{opacity:0;transform:translate(var(--x),var(--y)) scale(.3)}}
 /* sponsors & objectif */
 .spn{position:absolute;right:40px;bottom:96px;width:320px;background:rgba(12,10,16,.92);border-top:4px solid #9933cc;padding:12px 18px 16px}
 .spn small{display:block;font:800 15px Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#c98af0;margin-bottom:8px}
