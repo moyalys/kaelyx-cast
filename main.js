@@ -31,7 +31,11 @@ function broadcast() {
 
 /* ---------- serveur local des overlays ---------- */
 const OV = path.join(__dirname, 'overlay');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
+const SOUND_TYPES = ['follow', 'sub', 'gift', 'bits', 'raid', 'don'];
+const SOUND_EXT = ['.mp3', '.wav', '.ogg'];
+const soundDir = () => path.join(app.getPath('userData'), 'sons');
+function customSound(t) { for (const e of SOUND_EXT) { const f = path.join(soundDir(), t + e); if (fs.existsSync(f)) return f; } return null; }
+const TYPES = { '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
 const ROUTES = ['twitch-auth', 'pov', 'alertes', 'stinger', 'sponsors', 'objectif', 'tout', 'scenes', 'scoreboard', 'lower-third', 'ticker', 'casters', 'classement', 'starting', 'pause', 'victoire', 'fin'];
 
 function serve(req, res) {
@@ -60,7 +64,9 @@ function serve(req, res) {
   }
   if (p === '/state') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(state || {})); }
   let file = null;
-  if (p === '/twitch-auth') file = path.join(OV, 'twitch-auth.html');
+  const sm = p.match(/^\/sons\/([a-z]+)(\.mp3)?$/);
+  if (sm && SOUND_TYPES.includes(sm[1])) file = customSound(sm[1]) || path.join(OV, 'sons', sm[1] + '.mp3');
+  else if (p === '/twitch-auth') file = path.join(OV, 'twitch-auth.html');
   else if (p === '/' || ROUTES.includes(p.slice(1))) file = path.join(OV, 'overlay.html');
   else {
     const f = path.normalize(path.join(OV, p));
@@ -116,6 +122,24 @@ ipcMain.handle('twitch:auth', (e, clientId) => {
   u.search = new URLSearchParams({ client_id: clientId, redirect_uri: `http://localhost:${port}/twitch-auth`, response_type: 'token',
     scope: 'moderator:read:followers', state: twAuth.value, force_verify: 'true' });
   shell.openExternal(u.href);
+  return true;
+});
+/* ---------- sons des alertes personnalisés ---------- */
+ipcMain.handle('sound:pick', async (e, t) => {
+  if (!SOUND_TYPES.includes(t)) return false;
+  const r = await dialog.showOpenDialog(win, { title: 'Choisir un son', filters: [{ name: 'Sons', extensions: ['mp3', 'wav', 'ogg'] }], properties: ['openFile'] });
+  if (r.canceled || !r.filePaths[0]) return false;
+  const src = r.filePaths[0], ext = path.extname(src).toLowerCase();
+  if (!SOUND_EXT.includes(ext)) return false;
+  if (fs.statSync(src).size > 5 * 1024 * 1024) return 'big';
+  fs.mkdirSync(soundDir(), { recursive: true });
+  for (const x of SOUND_EXT) { try { fs.unlinkSync(path.join(soundDir(), t + x)); } catch (err) {} }
+  fs.copyFileSync(src, path.join(soundDir(), t + ext));
+  return path.basename(src);
+});
+ipcMain.handle('sound:reset', (e, t) => {
+  if (!SOUND_TYPES.includes(t)) return false;
+  for (const x of SOUND_EXT) { try { fs.unlinkSync(path.join(soundDir(), t + x)); } catch (err) {} }
   return true;
 });
 ipcMain.handle('state:get', () => ({ state, port, version: app.getVersion() }));

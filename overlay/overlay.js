@@ -92,6 +92,19 @@ function paintPov(){
 }
 
 /* une URL = une source OBS */
+/* son des alertes : joué par une seule source OBS, jamais dans l'aperçu de l'appli */
+const PREVIEW=new URLSearchParams(location.search).has('apercu');
+let lastAlert=null,audio=null,fadeT=null;
+/* fondu : le son s'arrête en douceur quand l'alerte quitte l'écran */
+function fadeOut(au,after){clearTimeout(fadeT);fadeT=setTimeout(()=>{const v0=au.volume,t0=Date.now();
+  const st=setInterval(()=>{const k=Math.min(1,(Date.now()-t0)/700);au.volume=v0*(1-k);if(k>=1){clearInterval(st);au.pause()}},40)},after)}
+function alertSound(){const a=S.fx&&S.fx.alert,so=S.sound;if(!a||!so)return;
+  if(lastAlert===null){lastAlert=a.at;return}
+  if(a.at===lastAlert)return;lastAlert=a.at;
+  if(PREVIEW||route!==(so.src||'alertes')||so.on===false)return;
+  const t=so.types&&so.types[a.type]||{};if(t.on===false)return;
+  if(Date.now()-a.at>3000)return;
+  try{if(audio)audio.pause();audio=new Audio('/sons/'+a.type+'?v='+(t.v||0));audio.volume=Math.max(0,Math.min(1,(Number(so.master)||0)/100*(t.vol==null?1:Number(t.vol)/100)));audio.play().catch(()=>{});if(so.cut!==false)fadeOut(audio,Math.max(500,(Number(S.fx.alertDur)||6)*1000-700))}catch(e){}}
 const route=(location.pathname.replace(/^\/+|\/+$/g,'')||'tout');
 const FIXED={starting:'starting',pause:'pause',victoire:'winner',fin:'ending',classement:'leaderboard'};
 function layersFor(){
@@ -116,6 +129,7 @@ const st=document.getElementById('st');
 function paint(){
   if(!S||!S.match)return;
   if(route==='pov')paintPov();
+  alertSound();
   const L=layersFor();
   L.forEach(([k,f])=>{let el=st.querySelector(`[data-l="${k}"]`);if(!el){el=document.createElement('div');el.dataset.l=k;st.appendChild(el)}
     let h='';try{h=f()}catch(e){h=''}if(el._h!==h){el._h=h;el.innerHTML=h}});

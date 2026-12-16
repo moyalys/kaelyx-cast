@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('kcs', {
   updCheck: () => ipcRenderer.send('update:check'),
   updInstall: () => ipcRenderer.send('update:install'),
   onUpd: f => ipcRenderer.on('update:state', (e, u) => f(u)),
+  soundPick: t => ipcRenderer.invoke('sound:pick', t),
+  soundReset: t => ipcRenderer.invoke('sound:reset', t),
   twGet: () => ipcRenderer.invoke('twitch:get'),
   twAuth: id => ipcRenderer.invoke('twitch:auth', id),
   twClear: () => ipcRenderer.send('twitch:clear'),

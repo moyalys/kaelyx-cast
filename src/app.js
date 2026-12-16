@@ -2,7 +2,7 @@
 /* =========================================================
    KAELYX CAST STUDIO — interface de régie
    ========================================================= */
-const api = Object.assign({twGet:async()=>'',twAuth:async()=>false,twClear(){},onTwToken(){},get:async()=>({state:null,port:3100,version:'dev'}),set(){},win(){},onWin(){},open(){},copy(){},exportCfg:async()=>false,importCfg:async()=>null,updGet:async()=>({supported:false,state:'idle'}),updCheck(){},updInstall(){},onUpd(){}},window.kcs||{});
+const api = Object.assign({soundPick:async()=>false,soundReset:async()=>false,twGet:async()=>'',twAuth:async()=>false,twClear(){},onTwToken(){},get:async()=>({state:null,port:3100,version:'dev'}),set(){},win(){},onWin(){},open(){},copy(){},exportCfg:async()=>false,importCfg:async()=>null,updGet:async()=>({supported:false,state:'idle'}),updCheck(){},updInstall(){},onUpd(){}},window.kcs||{});
 
 const SCENES=[['starting','Starting soon','Attente + compte à rebours','starting'],['live','En jeu','Overlay transparent','tout'],['pause','Pause','Retour dans…','pause'],['leaderboard','Classement','Points Fortnite','classement'],['winner','Victoire','Équipe gagnante','victoire'],['ending','Fin de live','Merci + réseaux','fin']];
 const fnSample=[['Kaelyx',[[1,8],[4,5],[2,6]]],['Équipe Nova',[[3,6],[1,9],[5,3]]],['Équipe Orion',[[2,7],[6,2],[1,7]]],['Équipe Vortex',[[5,4],[2,6],[8,1]]],['Équipe Helix',[[7,2],[3,5],[3,4]]],['Équipe Zenith',[[4,3],[9,1],[4,2]]],['Équipe Atlas',[[10,1],[5,3],[6,3]]],['Équipe Lumen',[[6,2],[8,2],[12,0]]]];
@@ -22,6 +22,7 @@ const DEF={
   fx:{stinger:0,logo:0,stingerDur:1.6,logoDur:1.6,alertDur:6,alert:null,stingerObs:''},
   sponsors:{visible:false,interval:8,items:[]},
   goal:{visible:false,label:'Objectif subs',cur:0,max:50,kind:'subs'},
+  sound:{on:true,master:80,src:'alertes',app:false,cut:true,types:Object.fromEntries(['follow','sub','gift','bits','raid','don'].map(k=>[k,{on:true,vol:100,v:0,name:''}]))},
   twitch:{channel:'',clientId:'',alerts:{follow:true,sub:true,gift:true,bits:true,raid:true}},
   check:{items:[{t:'Sources navigateur ajoutées dans OBS et visibles',d:false},{t:'Micros et retours des casters testés',d:false},{t:'Équipes, joueurs et chaînes Twitch des POV renseignés',d:false}]},
   brand:{logo:''},
@@ -101,7 +102,11 @@ function twAlert(t){
 /* file d'attente : une alerte à la fois à l'écran */
 const alertQ=[];let alertBusy=0;
 function qAlert(a){alertQ.push(a);nextAlert()}
-function nextAlert(){if(alertBusy>Date.now()||!alertQ.length)return;const a=alertQ.shift();S.fx.alert={...a,at:Date.now()};push();refresh();
+let appAudio=null;
+function playSound(type,force){const so=S.sound,t=so.types[type]||{};if(!force&&(!so.on||!so.app||t.on===false))return;
+  try{if(appAudio)appAudio.pause();appAudio=new Audio(`http://localhost:${PORT}/sons/${type}?v=${t.v||0}`);appAudio.volume=Math.max(0,Math.min(1,(Number(so.master)||0)/100*(t.vol==null?1:Number(t.vol)/100)));appAudio.play().catch(()=>toast('Lecture du son impossible'));const au=appAudio;
+    if(!force&&so.cut!==false)setTimeout(()=>{const v0=au.volume,t0=Date.now(),st=setInterval(()=>{const k=Math.min(1,(Date.now()-t0)/700);au.volume=v0*(1-k);if(k>=1){clearInterval(st);au.pause()}},40)},Math.max(500,(Number(S.fx.alertDur)||6)*1000-700))}catch(e){}}
+function nextAlert(){if(alertBusy>Date.now()||!alertQ.length)return;const a=alertQ.shift();S.fx.alert={...a,at:Date.now()};push();refresh();playSound(a.type);
   const d=(Number(S.fx.alertDur)||6)*1000+600;alertBusy=Date.now()+d;setTimeout(nextAlert,d+20)}
 function twIrcConnect(){
   clearTimeout(twIrcT);clearTimeout(twJoinT);
@@ -322,6 +327,11 @@ P.joueurs=()=>card('Joueurs',`<div class="row" style="max-width:420px">${F('Nom 
 P.alertes=()=>card('Stinger',`<div class="row">${F('Durée (secondes)','fx.stingerDur','type="number" min="0.6" max="5" step="0.1" data-num')}${OBS.ok?SEL('Scène OBS à mi-transition','fx.stingerObs',[['','Aucune'],...OBS.scenes.map(n=>[n,n])]):F('Scène OBS à mi-transition','fx.stingerObs','placeholder="Nom de la scène OBS (optionnel)"')}</div>
   <p class="hint">Ajoutez la source <b>/stinger</b> tout en haut de vos scènes OBS. Si une scène OBS est choisie, OBS bascule au moment où le logo couvre l'écran.</p><div class="btns">${B(ico('bolt')+'Lancer le stinger','stinger','','v')}</div>`)+
  card('Animation logo (POV)',`<div class="row" style="max-width:300px">${F('Durée (secondes)','fx.logoDur','type="number" min="0.6" max="5" step="0.1" data-num')}</div><p class="hint">Joue l'animation du logo Kaelyx par-dessus les POV, par exemple avant un replay ou un moment fort.</p><div class="btns">${B('Jouer l\'animation logo','logoAnim','','v2')}</div>`)+
+ card('Sons des alertes',`<p class="hint">Un son différent pour chaque alerte. Le son est joué par <b>une seule</b> source OBS, pour ne jamais l'entendre en double. Dans OBS, coche <b>« Contrôler l'audio via OBS »</b> sur cette source pour régler son volume dans le mélangeur.</p>
+  <div class="row">${SEL('Source qui joue le son','sound.src',[['alertes','Alertes (/alertes)'],['tout','Overlay complet (/tout)']])}<label class="fld"><span class="lbl">Volume général · <b id="mVol">${S.sound.master}</b> %</span><input type="range" min="0" max="100" data-num data-b="sound.master" value="${S.sound.master}" data-vl="mVol"></label></div>
+  <div class="btns" style="margin-bottom:18px">${SW('sound.on','Sons activés')}${SW('sound.app','Entendre aussi dans l\'application')}${SW('sound.cut','Arrêter le son quand l\'alerte disparaît')}</div>
+  ${ALERTS.map(([k,l])=>{const t=S.sound.types[k];return`<div class="snd"><b>${l}</b>${SW('sound.types.'+k+'.on','')}<label class="vol"><input type="range" min="0" max="100" data-num data-b="sound.types.${k}.vol" value="${t.vol}" data-vl="v-${k}" aria-label="Volume ${l}"><span id="v-${k}">${t.vol} %</span></label>
+   <span class="chips">${B('▶ Écouter','sndPlay',`data-k="${k}"`,'sm v')}${B('Importer un son','sndPick',`data-k="${k}"`,'sm')}${t.name?B('Son d\'origine','sndReset',`data-k="${k}"`,'sm o'):''}</span><small>${t.name?esc(t.name):'Son par défaut'}</small></div>`}).join('')}`)+
  card('Alertes',`<div class="row" style="max-width:300px">${F('Durée d\'affichage (secondes)','fx.alertDur','type="number" min="2" max="20" data-num')}</div>
   <span class="lbl">Alerte de test</span><div class="chips">${ALERTS.map(([k,l])=>B(l,'alert',`data-k="${k}"`,'sm')).join('')}</div>
   <span class="lbl mt">Alerte manuelle</span><div class="row"><label class="fld"><span class="lbl">Type</span><select id="alT">${opt('follow',ALERTS)}</select></label><label class="fld"><span class="lbl">Pseudo</span><input id="alN" placeholder="Pseudo du viewer"></label><label class="fld"><span class="lbl">Montant</span><input id="alA" placeholder="ex. 5 ou 10 €"></label></div>
@@ -404,7 +414,7 @@ function refresh(){
   const r=pvRoute||(PAGES[S.ui.page]||PAGES.regie).r,u=url(r);
   $('pvSel').innerHTML=opt(r,LINKS.map(([k,n])=>[k,n]));
   $('pvUrl').textContent=u;
-  if(pvShown!==u){pvShown=u;$('pvFrame').src=u}
+  if(pvShown!==u){pvShown=u;$('pvFrame').src=u+'?apercu'}
   const on=v=>v?'<b class="on">Affiché</b>':'<b>Masqué</b>';
   $('pvState').innerHTML=`<div><span>Scène à l'antenne</span><b class="on">${sceneName(S.program)}</b></div>${OBS.ok?`<div><span>Scène OBS</span><b>${esc(OBS.cur)}</b></div>`:''}<div><span>Scoreboard</span>${on(S.layers.score)}</div><div><span>Bandeau</span>${on(S.layers.lower)}</div><div><span>Ticker</span>${on(S.layers.ticker)}</div><div><span>Casters</span>${on(S.layers.casters)}</div>`+
    (S.match.game==='fortnite'?'':`<div><span>Score</span><b>${esc(S.match.teams[0].tag)} ${S.match.teams[0].score} – ${S.match.teams[1].score} ${esc(S.match.teams[1].tag)}</b></div>`);
@@ -451,8 +461,8 @@ const ACT={
   playerLower:d=>{const p=S.players[d.i];showLower(p.name,[p.role,S.org].filter(Boolean).join(' · '))},
   stinger:()=>{commit(S=>S.fx.stinger=Date.now());const o=S.fx.stingerObs;if(OBS.ok&&o)setTimeout(()=>obsScene(o),(Number(S.fx.stingerDur)||1.6)*500)},
   logoAnim:()=>commit(S=>S.fx.logo=Date.now()),
-  alert:d=>{const T={follow:['Viewer test',''],sub:['Viewer test','3 mois'],gift:['Viewer test','5'],bits:['Viewer test','500'],raid:['Streamer test','42'],don:['Viewer test','10 €']}[d.k];commit(S=>S.fx.alert={type:d.k,name:T[0],amount:T[1],at:Date.now()});toast('Alerte de test envoyée')},
-  alertManual:()=>{const n=$('alN').value.trim();if(!n)return toast('Indiquez un pseudo');commit(S=>S.fx.alert={type:$('alT').value,name:n,amount:$('alA').value.trim(),at:Date.now()});toast('Alerte affichée')},
+  alert:d=>{const T={follow:['Viewer test',''],sub:['Viewer test','3 mois'],gift:['Viewer test','5'],bits:['Viewer test','500'],raid:['Streamer test','42'],don:['Viewer test','10 €']}[d.k];qAlert({type:d.k,name:T[0],amount:T[1]});toast(alertQ.length?'Alerte de test en file d\'attente':'Alerte de test envoyée')},
+  alertManual:()=>{const n=$('alN').value.trim();if(!n)return toast('Indiquez un pseudo');qAlert({type:$('alT').value,name:n,amount:$('alA').value.trim()});toast('Alerte affichée')},
   goal:d=>commit(S=>S.goal.cur=Math.max(0,(Number(S.goal.cur)||0)+Number(d.d)),true),
   checkT:d=>commit(S=>S.check.items[d.i].d=!S.check.items[d.i].d,true),
   checkReset:()=>commit(S=>S.check.items.forEach(c=>c.d=false),true),
@@ -477,6 +487,9 @@ const ACT={
   twConnect:async()=>{const id=String(S.twitch.clientId||'').trim();if(!id)return toast('Colle d\'abord le Client ID');if(!TW.channel)return toast('Écris d\'abord le nom de la chaîne');
     if(await api.twAuth(id))toast('Autorise KAELYX CAST STUDIO dans ton navigateur');else toast('Client ID invalide')},
   twLogout:()=>{twLogout();render();toast('Twitch déconnecté')},
+  sndPlay:d=>playSound(d.k,true),
+  sndPick:async d=>{const r=await api.soundPick(d.k);if(r==='big')return toast('Fichier trop lourd (5 Mo maximum)');if(!r)return;commit(S=>{const t=S.sound.types[d.k];t.name=r;t.v=Date.now()},true);toast('Son importé');setTimeout(()=>playSound(d.k,true),200)},
+  sndReset:async d=>{await api.soundReset(d.k);commit(S=>{const t=S.sound.types[d.k];t.name='';t.v=Date.now()},true);toast('Son d\'origine remis')},
   twReplay:d=>{const a=TW.recent[d.i];if(a)qAlert({type:a.type,name:a.user,amount:a.type==='sub'?(a.amount>1?a.amount+' mois':''):String(a.amount||'')})},
   updCheck:()=>{api.updCheck();if(UPD.supported)toast('Recherche de mise à jour…')},
   updInstall:()=>api.updInstall()
@@ -485,6 +498,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 document.addEventListener('focusin',e=>{if(e.target.matches('[data-b]'))snap()});
 function bindVal(el){let v=el.type==='checkbox'?el.checked:el.value;if(el.dataset.num!==undefined)v=v===''?'':Number(v);setP(S,el.dataset.b,v);push()}
 document.addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-b]')||el.dataset.rb!==undefined||el.tagName==='SELECT')return;bindVal(el);refresh();
+  if(el.dataset.vl){const o=$(el.dataset.vl);if(o)o.textContent=el.value+(el.dataset.vl==='mVol'?'':' %')}
   if(el.dataset.tw!==undefined){clearTimeout(twCfgT);twCfgT=setTimeout(()=>twConfigure(),900)}});
 document.addEventListener('change',e=>{const el=e.target;
   if(el.id==='pvSel'){pvRoute=el.value;refresh();return}
