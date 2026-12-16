@@ -4,7 +4,7 @@
    ========================================================= */
 const api = Object.assign({soundPick:async()=>false,soundReset:async()=>false,twGet:async()=>'',twAuth:async()=>false,twClear(){},onTwToken(){},get:async()=>({state:null,port:3100,version:'dev'}),set(){},win(){},onWin(){},open(){},copy(){},exportCfg:async()=>false,importCfg:async()=>null,updGet:async()=>({supported:false,state:'idle'}),updCheck(){},updInstall(){},onUpd(){}},window.kcs||{});
 
-const SCENES=[['starting','Starting soon','Attente + compte à rebours','starting'],['live','En jeu','Overlay transparent','tout'],['pause','Pause','Retour dans…','pause'],['leaderboard','Classement','Points Fortnite','classement'],['winner','Victoire','Équipe gagnante','victoire'],['ending','Fin de live','Merci + réseaux','fin']];
+const SCENES=[['starting','Starting soon','Attente + compte à rebours','starting'],['live','En jeu','Overlay transparent','tout'],['pause','Pause','Retour dans…','pause'],['tech','Problème technique','On règle ça','technique'],['chatting','Just chatting','Cam + chat Twitch','chatting'],['leaderboard','Classement','Points Fortnite','classement'],['winner','Victoire','Équipe gagnante','victoire'],['ending','Fin de live','Merci + réseaux','fin']];
 const fnSample=[['Kaelyx',[[1,8],[4,5],[2,6]]],['Équipe Nova',[[3,6],[1,9],[5,3]]],['Équipe Orion',[[2,7],[6,2],[1,7]]],['Équipe Vortex',[[5,4],[2,6],[8,1]]],['Équipe Helix',[[7,2],[3,5],[3,4]]],['Équipe Zenith',[[4,3],[9,1],[4,2]]],['Équipe Atlas',[[10,1],[5,3],[6,3]]],['Équipe Lumen',[[6,2],[8,2],[12,0]]]];
 const DEF={
   match:{game:'lol',event:'Kaelyx Cup · Saison 1',round:'Demi-finale',format:3,gameNo:1,
@@ -15,7 +15,9 @@ const DEF={
   presets:[{title:'Caster 1',sub:'Commentaire principal'},{title:'Caster 2',sub:'Analyse & stats'},{title:'Rejoignez le Discord',sub:'discord.gg/jqdKguhnqK'}],
   casters:[{name:'Caster 1',handle:'@caster1'},{name:'Caster 2',handle:'@caster2'}],
   ticker:{speed:110,items:['Bienvenue sur la WebTV Kaelyx Esport','Suivez-nous sur Twitch : kaelyx_esport','Rejoignez notre Discord : discord.gg/jqdKguhnqK']},
-  cd:{starting:{t:0,label:'Le live commence dans'},pause:{t:0,label:'On revient dans'},ending:{t:0,label:'Fin du stream dans'}},
+  cd:{starting:{t:0,s:0,label:'Le live commence dans'},pause:{t:0,s:0,label:'On revient dans'},tech:{t:0,s:0,label:''},ending:{t:0,s:0,label:'Fin du stream dans'}},
+  scenes:{starting:{kicker:'Le live commence',title:'Starting soon',subtitle:'',next:''},pause:{kicker:'Petite pause',title:'On revient',subtitle:'',next:''},tech:{kicker:'Problème technique',title:'On règle ça',subtitle:'',next:''},ending:{kicker:"Merci d'avoir suivi",title:'Stream terminé',subtitle:'',next:''},chatting:{kicker:'En direct',title:'Just chatting',chat:true}},
+  socials:{twitch:'kaelyx_esport',x:'@kaelyxesport',youtube:'@KaelyxEsport',tiktok:'@kaelyx_esport',discord:'discord.gg/jqdKguhnqK'},
   org:'KAELYX ESPORT',
   players:[{id:'p1',name:'Yayaz',role:'Joueur',twitch:''},{id:'p2',name:'Cherot',role:'Joueur',twitch:''},{id:'p3',name:'Haku',role:'Joueur',twitch:''}],
   pov:{visible:true,layout:'duo',main:0,slots:[],layouts:[],transition:'logo',stingDur:2.65,audio:'main',qMain:'chunked',qSmall:'480p30',preload:true},
@@ -383,7 +385,7 @@ const P={};
 function miniScore(){
   if(S.match.game==='fortnite')return`<div class="ms">${fnRank().slice(0,3).map((t,n)=>`<div><i>${n+1}</i><span>${esc(t.name)}</span><b>${t.pts} pts</b></div>`).join('')}</div>`;
   return`<div class="ms">${S.match.teams.map((t,i)=>`<div style="--c:${col(t.color)}"><i class="sq"></i><span>${esc(t.tag)}</span><span class="chips">${B('−','score',`data-i="${i}" data-d="-1" aria-label="Retirer un point"`,'xs')}<b>${t.score}</b>${B('+','score',`data-i="${i}" data-d="1" aria-label="Ajouter un point"`,'xs v')}</span></div>`).join('')}</div>`}
-const cdRows=()=>[['starting','Starting soon'],['pause','BRB / pause'],['ending','Fin de stream']].map(([k,l])=>`<div class="cdr"><div><b>${l}</b><span class="cd" data-k="${k}">--:--</span></div><div class="chips">${B('5 min','cdQuick',`data-k="${k}" data-m="5"`,'sm v2')}${B('10 min','cdQuick',`data-k="${k}" data-m="10"`,'sm v2')}${B('+1','cdAdd',`data-k="${k}"`,'sm')}${B('■','cdClear',`data-k="${k}" aria-label="Arrêter"`,'sm')}</div></div>`).join('');
+const cdRows=()=>[['starting','Starting soon'],['pause','BRB / pause'],['tech','Problème technique'],['ending','Fin de stream']].map(([k,l])=>`<div class="cdr"><div><b>${l}</b><span class="cd" data-k="${k}">--:--</span></div><div class="chips">${B('5 min','cdQuick',`data-k="${k}" data-m="5"`,'sm v2')}${B('10 min','cdQuick',`data-k="${k}" data-m="10"`,'sm v2')}${B('+1','cdAdd',`data-k="${k}"`,'sm')}${B('■','cdClear',`data-k="${k}" aria-label="Arrêter"`,'sm')}</div></div>`).join('');
 const povLayouts=()=>`<div class="chips">${pLs().map(l=>B(esc(l.name),'povLayout',`data-k="${esc(l.id)}"`,'sm '+(S.pov.layout===l.id?'on':''))).join('')}</div>`;
 const povMains=()=>{const n=povSlotCount(povLive());return`<div class="chips">${povPl().map(p=>{const at=S.pov.slots.indexOf(p.id);return B(esc(p.name)+(at>0&&at<n?` <small>· POV ${at+1}</small>`:''),'povMain',`data-id="${esc(p.id)}"`,'sm '+(at===0?'on':''))}).join('')||(S.players.length?'<span class="mu">Tous les joueurs sont masqués des POV (interrupteur « Visible dans les POV » dans l\'onglet Joueurs)</span>':'<span class="mu">Ajoutez des joueurs dans la page Joueurs</span>')}</div>${S.players.length>povPl().length?`<p class="hint" style="margin:8px 0 0">${S.players.length-povPl().length} joueur(s) masqué(s) des POV.</p>`:''}`};
 P.regie=()=>{const left=S.check.items.filter(i=>!i.d).length;
@@ -399,9 +401,14 @@ P.regie=()=>{const left=S.check.items.filter(i=>!i.d).length;
  card('Sponsors & objectif',`${SW('sponsors.visible','Sponsors visibles')}<div class="mt">${SW('goal.visible','Objectif visible')}</div><div class="gc mt"><span class="lbl" data-goal>${esc(S.goal.label)} · ${S.goal.cur} / ${S.goal.max}</span><span class="chips">${B('−','goal','data-d="-1" aria-label="Retirer"','ic')}${B('+','goal','data-d="1" aria-label="Ajouter"','ic v')}</span></div>`,LK('Réglages','infos'))+
  card('Conducteur',rosNow()+`<div class="btns">${S.ros.idx<0?B('Démarrer','rosStart','','v sm'):B('Précédent','rosPrev','','sm')+B('Suivant','rosNext','','v sm')}</div>`,LK('Déroulé','conducteur'))+
  `</div>`};
-P.scenes=()=>card('Scènes',`<p class="hint">Cliquez une scène pour la mettre à l'antenne (touches <b>1</b> à <b>6</b>).${OBS.ok?' Si une scène OBS est associée, OBS bascule aussi.':' Connectez OBS pour associer vos scènes OBS.'}</p>${sceneTiles()}`)+
+P.scenes=()=>card('Scènes',`<p class="hint">Cliquez une scène pour la mettre à l'antenne (touches <b>1</b> à <b>8</b>).${OBS.ok?' Si une scène OBS est associée, OBS bascule aussi.':' Connectez OBS pour associer vos scènes OBS.'}</p>${sceneTiles()}`)+
   card('Association avec OBS',`<table><thead><tr><th>Scène Kaelyx</th><th>Source dédiée</th><th>Scène OBS associée</th></tr></thead><tbody>${SCENES.map(([k,l,,r])=>`<tr><td><b class="mu" style="color:var(--ink)">${l}</b></td><td style="text-align:left"><code style="font:12.5px Consolas,monospace;color:#e0c6f2">${url(r)}</code></td><td>${OBS.ok?`<select data-b="obs.map.${k}" aria-label="Scène OBS">${opt(S.obs.map[k]||'',[['','Aucune'],...OBS.scenes.map(n=>[n,n])])}</select>`:`<input data-b="obs.map.${k}" value="${esc(S.obs.map[k]||'')}" placeholder="Nom de la scène OBS" aria-label="Scène OBS">`}</td></tr>`).join('')}</tbody></table>`)+
-  card('Comptes à rebours',`<div class="row">${F('Texte Starting soon','cd.starting.label')}${F('Texte Pause','cd.pause.label')}${F('Texte Fin de stream','cd.ending.label')}</div>${cdRows()}`)+
+  [['starting','Starting soon','starting'],['pause','BRB / pause','pause'],['tech','Difficultés techniques','technique'],['ending','Fin de stream','fin'],['chatting','Just chatting','chatting']].map(([k,l,r])=>card(l,`<code class="scu">${url(r)}</code>
+   <div class="row">${F('Petit titre',`scenes.${k}.kicker`)}${F('Titre',`scenes.${k}.title`)}${k!=='chatting'?F('Sous-titre',`scenes.${k}.subtitle`,'placeholder="Optionnel"')+F('À suivre',`scenes.${k}.next`,'placeholder="ex. Scrim FNCS · 21h"'):''}</div>
+   ${k!=='chatting'?`<div class="cdl"><span class="lbl" style="margin:0">Compte à rebours</span><span class="cd big" data-k="${k}">--:--</span>${[2,5,10,15].map(m=>B(m+' min','cdQuick',`data-k="${k}" data-m="${m}"`,'sm v2')).join('')}${B('+1 min','cdAdd',`data-k="${k}"`,'sm')}${B('Stop','cdClear',`data-k="${k}"`,'sm')}</div>`
+   :`<div class="btns">${SW('scenes.chatting.chat','Chat Twitch intégré')}</div>${S.scenes.chatting.chat!==false&&!S.twitch.channel?'<p class="hint" style="margin-top:8px">Aucune chaîne réglée dans l\'onglet Twitch : le cadre du chat restera vide.</p>':'<p class="hint" style="margin-top:8px">Le cadre de la cam est transparent : place ta source webcam dessous dans Streamlabs.'+(S.scenes.chatting.chat===false?' Le cadre du chat aussi.':'')+'</p>'}`}`,
+   `<div class="cr">${B('À l\'antenne','scene',`data-s="${k}"`,'sm '+(S.program===k?'on':'v'))}${B('Aperçu','pvSet',`data-r="${r}"`,'sm o')}${B('Copier l\'URL','copy',`data-u="${url(r)}"`,'sm o')}</div>`)).join('')+
+  card('Réseaux affichés sur les scènes',`<div class="row">${F('Twitch','socials.twitch')}${F('X','socials.x')}${F('YouTube','socials.youtube')}${F('TikTok','socials.tiktok')}${F('Discord','socials.discord')}</div><p class="hint">Laisse une case vide pour ne pas afficher ce réseau.</p>`)+
   (S.match.game==='fortnite'?'':card('Écran Victoire',`<div class="row" style="max-width:420px">${SEL('Vainqueur affiché','winner',S.match.teams.map((t,i)=>[i,t.name]),'data-num')}</div>`));
 
 P.lower=()=>card('Bandeau personnalisé',`<div class="row">${F('Titre','lower.title')}${F('Sous-titre','lower.sub')}${F('Masquer après (secondes, 0 = jamais)','lower.auto','type="number" min="0" data-num')}</div>
@@ -603,8 +610,8 @@ const ACT={
   addPreset:()=>{commit(S=>S.presets.push({title:S.lower.title,sub:S.lower.sub}),true);toast('Preset enregistré')},
   add:d=>commit(S=>getP(S,d.p).push({casters:{name:'Nouveau caster',handle:''},'ros.items':{t:'Nouveau segment',d:5},players:{id:uid('p'),povOn:true,name:'Nouveau joueur',cat:'esport',role:'Joueur',game:'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false},'check.items':{t:'Nouveau point',d:false}}[d.p]||'Nouveau message'),true),
   del:d=>commit(S=>{const gone=getP(S,d.p).splice(Number(d.i),1)[0];if(d.p==='players'&&gone)S.pov.slots=S.pov.slots.map(x=>x===gone.id?'':x);if(d.p==='ros.items'&&S.ros.idx>=S.ros.items.length)S.ros.idx=-1},true),
-  cdQuick:d=>commit(S=>S.cd[d.k].t=Date.now()+Number(d.m)*60000),
-  cdAdd:d=>commit(S=>S.cd[d.k].t=Math.max(Date.now(),Number(S.cd[d.k].t)||Date.now())+60000),
+  cdQuick:d=>commit(S=>{S.cd[d.k].s=Date.now();S.cd[d.k].t=Date.now()+Number(d.m)*60000}),
+  cdAdd:d=>commit(S=>{const c=S.cd[d.k];if((Number(c.t)||0)<Date.now())c.s=Date.now();c.t=Math.max(Date.now(),Number(c.t)||Date.now())+60000}),
   cdClear:d=>commit(S=>S.cd[d.k].t=0),
   gameNo:d=>commit(S=>S.match.gameNo=Math.max(1,S.match.gameNo+Number(d.d)),true),
   povLayout:d=>{povEdit=d.k;povSel=null;commit(S=>S.pov.layout=d.k,true);toast('Mise en page en direct : '+((povLive()||{}).name||''))},
@@ -714,7 +721,7 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input,textarea')){e.preventDefault();ACT.undo();return}
   if(e.target.matches('input,textarea,select')||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase();
-  if(/^[1-6]$/.test(k))goScene(SCENES[k-1][0]);
+  if(/^[1-8]$/.test(k)&&SCENES[k-1])goScene(SCENES[k-1][0]);
   else if(k==='q'||k==='w'){if(S.match.game!=='fortnite')ACT.score({i:k==='q'?0:1,d:e.shiftKey?-1:1})}
   else if(k==='s')ACT.layer({k:'score'});
   else if(k==='t')ACT.layer({k:'ticker'});

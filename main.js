@@ -36,7 +36,7 @@ const SOUND_EXT = ['.mp3', '.wav', '.ogg'];
 const soundDir = () => path.join(app.getPath('userData'), 'sons');
 function customSound(t) { for (const e of SOUND_EXT) { const f = path.join(soundDir(), t + e); if (fs.existsSync(f)) return f; } return null; }
 const TYPES = { '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
-const ROUTES = ['twitch-auth', 'pov', 'alertes', 'stinger', 'sponsors', 'objectif', 'tout', 'scenes', 'scoreboard', 'lower-third', 'ticker', 'casters', 'classement', 'starting', 'pause', 'victoire', 'fin'];
+const ROUTES = ['twitch-auth', 'pov', 'alertes', 'stinger', 'sponsors', 'objectif', 'tout', 'scenes', 'scoreboard', 'lower-third', 'ticker', 'casters', 'classement', 'starting', 'pause', 'victoire', 'fin', 'technique', 'chatting'];
 
 function serve(req, res) {
   const url = new URL(req.url, 'http://localhost');

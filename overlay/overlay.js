@@ -20,6 +20,7 @@ const cd=k=>`<span class="cd" data-t="${cdT(k)}">00:00</span>`;
 
 function lBg(sc){
   const m=S.match,[a,b]=m.teams;
+  if(SCN_KEYS.includes(sc))return'';
   if(sc==='starting')return`<div class="full">${brandMark()}<div class="kick">${esc(cdL('starting'))}</div><div class="big">${cd('starting')}</div>
     <div class="evt">${esc(m.event)}<small>${esc(m.round)}</small></div>
     ${m.game==='fortnite'?'':`<div class="vs"><div class="t">${logo(a,110)}${esc(a.tag)}</div><em>VS</em><div class="t">${esc(b.tag)}${logo(b,110)}</div></div>`}
@@ -142,7 +143,7 @@ function paintPov(){
     povVid.addEventListener('ended',()=>povVid.classList.remove('on'));
     povBox.append(povBg,povDeco,povVid);st.prepend(povBox);
     starfield(povBg.querySelector('[data-stars]'),110);
-    try{if(window.KXFX)KXFX.silk(povBg.querySelector('[data-silk]'),{focus:[.5,.5],strength:.85})}catch(e){}
+    try{if(typeof KXFX!=='undefined')KXFX.silk(povBg.querySelector('[data-silk]'),{focus:[.5,.5],strength:.85})}catch(e){}
     lastLogo=Number(S.fx&&S.fx.logo)||0}
   /* « Animation logo (POV) » de la régie : la même vidéo */
   const lg=Number(S.fx&&S.fx.logo)||0;if(lg!==lastLogo){lastLogo=lg;if(Date.now()-lg<3000)playSting(S.fx.logoDur)}
@@ -235,7 +236,7 @@ function alertSound(){const a=S.fx&&S.fx.alert,so=S.sound;if(!a||!so)return;
   if(Date.now()-a.at>3000)return;
   try{if(audio)audio.pause();audio=new Audio('/sons/'+a.type+'?v='+(t.v||0));audio.volume=Math.max(0,Math.min(1,(Number(so.master)||0)/100*(t.vol==null?1:Number(t.vol)/100)));audio.play().catch(()=>{});if(so.cut!==false)fadeOut(audio,Math.max(500,(Number(S.fx.alertDur)||6)*1000-700))}catch(e){}}
 const route=(location.pathname.replace(/^\/+|\/+$/g,'')||'tout');
-const FIXED={starting:'starting',pause:'pause',victoire:'winner',fin:'ending',classement:'leaderboard'};
+const FIXED={starting:'starting',pause:'pause',victoire:'winner',fin:'ending',classement:'leaderboard',technique:'tech',chatting:'chatting'};
 function layersFor(){
   const sc=S.program;
   if(FIXED[route])return[['bg',()=>lBg(FIXED[route])]];
@@ -255,10 +256,105 @@ function layersFor(){
       return[['bg',()=>lBg(sc)],['fn',()=>live?lFn():''],['sc',()=>live?lSc():''],['cs',()=>side?lCs():''],['lt',()=>['live','starting','pause'].includes(sc)?lLt():''],['tk',()=>sc==='winner'?'':lTk()],['sp',()=>side?lSp():''],['go',()=>side?lGo():''],['al',lAl],['sg',lSt]]}
   }
 }
+/* ---------- Scènes plein écran façon V1 (Starting soon, Pause, Fin, Problème technique, Just chatting) ---------- */
+const SCN_KEYS=['starting','pause','ending','tech','chatting'];
+const SCN_DEF={starting:{kicker:'Le live commence',title:'Starting soon'},pause:{kicker:'Petite pause',title:'On revient'},ending:{kicker:"Merci d'avoir suivi",title:'Stream terminé'},tech:{kicker:'Problème technique',title:'On règle ça'},chatting:{kicker:'En direct',title:'Just chatting',chat:true}};
+const SCN_DONE={starting:"C'est parti !",pause:'On revient !',tech:'On revient !',ending:'À bientôt !'};
+const SCN_CAM={x:64,y:168,w:1200,h:675},SCN_CHAT={x:1328,y:168,w:528,h:840};
+const SCN_ICON={x:'<path d="M4 4l16 16M20 4L4 20"/>',twitch:'<path d="M5 3h15v10l-4 4h-4l-3 3H7v-3H4V6zM11 8v4M15 8v4"/>',tiktok:'<path d="M14 3v11a4 4 0 1 1-4-4M14 3c0 3 2 5 5 5"/>',youtube:'<rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10 9l5 3-5 3z"/>',discord:'<path d="M7 7c3-1.4 7-1.4 10 0l2 9c-2 1.6-4 2.3-5 2.5L13 17h-2l-1 1.5C9 18.3 7 17.6 5 16zM9.5 12.5h.01M14.5 12.5h.01"/>'};
+const scnIcon=(k,s)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SCN_ICON[k]||''}</svg>`;
+let scnGid=0;
+function scnFrame(w,h,c,o={}){const id='scg'+(++scnGid),b=o.border||3,L=Math.round(Math.min(w,h)*.16),q=b/2;
+  const poly=`${c},${q} ${w-q},${q} ${w-q},${h-c} ${w-c},${h-q} ${q},${h-q} ${q},${c}`;
+  const br=o.brackets===false?'':`<path d="M${w-L} -5 H${w+5} V${L}" fill="none" stroke="#F3F1F1" stroke-width="4"/><path d="M-5 ${h-L} V${h+5} H${L}" fill="none" stroke="#F3F1F1" stroke-width="4"/>`;
+  const dur=Math.max(4,Math.min(16,2*(w+h)/260)).toFixed(2);
+  return`<svg class="kx-frame" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="position:absolute;left:0;top:0;overflow:visible" aria-hidden="true">
+   <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9933CC"/><stop offset="1" stop-color="#561C73"/></linearGradient></defs>
+   <polygon points="${poly}" fill="none" stroke="#2A2B2C" stroke-opacity=".6" stroke-width="${b+6}"/><polygon points="${poly}" fill="none" stroke="url(#${id})" stroke-width="${b}"/>
+   <g class="kx-neon-run" style="--nd:${dur}s"><polygon class="halo" points="${poly}" pathLength="1000" stroke-width="${b+8}"/><polygon class="core" points="${poly}" pathLength="1000" stroke-width="${b}"/><polygon class="halo b" points="${poly}" pathLength="1000" stroke-width="${b+8}"/><polygon class="core b" points="${poly}" pathLength="1000" stroke-width="${b}"/></g>
+   <polygon points="0,0 ${c+q},0 0,${c+q}" fill="url(#${id})"/><polygon points="${w},${h} ${w-c-q},${h} ${w},${h-c-q}" fill="url(#${id})"/>${br}</svg>`}
+function scnHoles(el,polys){if(!polys.length){el.style.webkitMaskImage=el.style.maskImage='';return}
+  const d='M0 0H1920V1080H0Z '+polys.map(p=>'M'+p.map(x=>x.join(' ')).join(' L')+'Z').join(' ');
+  const u=`url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><path fill-rule="evenodd" d="${d}"/></svg>`)}")`;
+  el.style.webkitMaskImage=el.style.maskImage=u;el.style.webkitMaskSize=el.style.maskSize='100% 100%'}
+const scnCham=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h]];
+function scnTitle(t){const ws=String(t||'').split(' ').filter(Boolean);let i=0;
+  const w=x=>`<span class="w">${[...x].map(c=>`<span class="ch" style="--i:${i++}">${esc(c)}</span>`).join('')}</span>`;
+  if(ws.length<2)return ws.map(w).join(' ');const last=ws.pop();return ws.map(w).join(' ')+'<br><span class="last">'+w(last)+'</span>'}
+let scnBox=null,scnBg=null,scnC=null,scnSilk=null,scnKey='',scnCur='';
+function scnBuild(){scnBox=document.createElement('div');scnBox.className='scn';
+  scnBox.innerHTML=`<div class="bg"><canvas class="silk" data-silk></canvas><div class="halo"></div><div class="grid-bg"></div><canvas data-stars></canvas><div class="ghost" data-ghost></div>
+   <div class="band" style="left:1720px"></div><div class="band thin" style="left:1660px"></div><div class="band hair" style="left:1610px"></div><div class="vignette"></div><i class="shine"></i>
+   <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></div><div class="scnc"></div>`;
+  st.prepend(scnBox);scnBg=scnBox.querySelector('.bg');scnC=scnBox.querySelector('.scnc');
+  starfield(scnBox.querySelector('[data-stars]'),120);
+  try{if(typeof KXFX!=='undefined')scnSilk=KXFX.silk(scnBox.querySelector('[data-silk]'),{focus:[1340/1920,.5],strength:1})}catch(e){}
+  if(!scnSilk)scnSilk={speed(){},strength(){},focus(){}}}
+const scnData=k=>Object.assign({},SCN_DEF[k],((S.scenes||{})[k])||{});
+function scnSocials(){const so=S.socials||{};return[['twitch',so.twitch],['x',so.x],['youtube',so.youtube],['tiktok',so.tiktok],['discord',so.discord]].filter(x=>x[1])}
+function paintScene(k){
+  const on=SCN_KEYS.includes(k);
+  if(!on){if(scnBox){scnBox.classList.remove('on');scnCur=''}return}
+  if(!scnBox)scnBuild();scnBox.classList.add('on');
+  const d=scnData(k),logoU=img(S.brand&&S.brand.logo)||'/img/logo.png',ch=((S.twitch||{}).channel||'').trim().toLowerCase(),org=S.org||'KAELYX ESPORT';
+  const key=JSON.stringify([k,d,logoU,ch,org,scnSocials()]);
+  if(key===scnKey)return;const enter=scnCur!==k||!scnKey;scnKey=key;scnCur=k;
+  const gh=scnBox.querySelector('[data-ghost]'),half=Array.from({length:4},()=>`<span>${esc(org)}</span>`).join('');gh.innerHTML=half+half;
+  const [o1,...o2]=org.split(' '),clock=`<span class="clock"><i></i><span data-clock></span></span>`;
+  const soc=scnSocials().map(([n,h])=>`<div class="ssoc">${scnIcon(n,20)}${esc(h)}</div>`).join('');
+  scnBox.classList.toggle('chatting',k==='chatting');
+  const hx=k==='chatting'?1600:1340;scnBox.querySelector('.bg > .halo').style.setProperty('--hx',hx+'px');scnSilk.focus&&scnSilk.focus(hx/1920,.5);
+  if(k==='chatting'){const live=d.chat!==false,C=SCN_CAM,H=SCN_CHAT;
+    scnHoles(scnBg,[scnCham(C.x,C.y,C.w,C.h),...(live?[]:[scnCham(H.x,H.y,H.w,H.h)])]);
+    const chat=!live?'':ch?`<div class="panel"></div><iframe class="tw" src="https://www.twitch.tv/embed/${encodeURIComponent(ch)}/chat?parent=localhost&darkpopout" title="Chat"></iframe>`:`<div class="panel"></div><div class="chat-empty">Renseigne ta chaîne dans l'onglet Twitch pour afficher le chat ici.</div>`;
+    scnC.innerHTML=`<div class="chat-head"><img src="${logoU}" alt=""><div class="claws" style="--h:44px"><i></i><i></i><i></i></div><div><div class="t-label">${esc(d.kicker)}</div><h1 class="t-title">${esc(d.title)}</h1></div></div>
+     <div class="chat-top">${clock}</div>
+     <div class="chat-cam" style="left:${C.x}px;top:${C.y}px;width:${C.w}px;height:${C.h}px">${scnFrame(C.w,C.h,56,{border:4})}<span class="tab" style="right:28px;bottom:-17px"><i></i>En direct</span></div>
+     <div class="chat-box" style="left:${H.x}px;top:${H.y}px;width:${H.w}px;height:${H.h}px">${chat}${scnFrame(H.w,H.h,32,{brackets:false})}<span class="tab" style="left:22px;top:-17px">${scnIcon('twitch',16)}Chat</span></div>
+     <div class="ssocials" style="position:absolute;left:${C.x}px;top:${C.y+C.h+44}px">${soc}</div>`;
+  }else{scnHoles(scnBg,[]);
+    scnC.innerHTML=`<div class="top"><div class="claws"><i></i><i></i><i></i></div><span class="t-label">${esc(o1)} <em>${esc(o2.join(' '))}</em></span><i class="top-line"></i>${clock}</div>
+     <div class="mark"><div class="glow"></div>
+      <svg class="dial" viewBox="0 0 820 820" aria-hidden="true"><circle cx="410" cy="410" r="404" stroke="rgba(201,204,209,.12)" stroke-width="1"/><circle cx="410" cy="410" r="396" stroke="rgba(201,204,209,.22)" stroke-width="10" stroke-dasharray="1.5 18.24"/><circle cx="410" cy="410" r="396" stroke="rgba(153,51,204,.75)" stroke-width="10" stroke-dasharray="1.5 98.66" stroke-dashoffset="-6"/></svg>
+      <div class="inner"><i></i><i></i><i></i><i></i></div><div class="spin"><div class="ring"></div></div>
+      <svg class="neon-ring" viewBox="0 0 620 620" aria-hidden="true"><g class="kx-neon-run"><circle class="halo" cx="310" cy="310" r="309" pathLength="1000" stroke-width="8"/><circle class="core" cx="310" cy="310" r="309" pathLength="1000" stroke-width="2"/><circle class="halo b" cx="310" cy="310" r="309" pathLength="1000" stroke-width="8"/><circle class="core b" cx="310" cy="310" r="309" pathLength="1000" stroke-width="2"/></g></svg>
+      <div class="lg"><img class="logo" src="${logoU}" alt=""><div class="glint" style="-webkit-mask-image:url(&quot;${logoU}&quot;);mask-image:url(&quot;${logoU}&quot;)"></div></div></div>
+     <div class="copy"><div class="kicker"><div class="claws"><i></i><i></i><i></i></div><span class="t-label">${esc(d.kicker)}</span></div>
+      <h1 class="title t-title">${scnTitle(d.title)}</h1>
+      ${d.subtitle?`<p class="sub">${esc(d.subtitle)}</p>`:'<div></div>'}
+      <div class="count" data-count></div>
+      <div>${d.next?`<div class="next"><b>À suivre<em>»</em></b><span>${esc(d.next)}</span></div>`:''}<div class="ssocials">${soc}</div></div></div>`;
+    scnCount(true)}
+  scnC.classList.remove('enter');if(enter){void scnC.offsetWidth;scnC.classList.add('enter')}
+  scnClock()}
+function scnClock(){if(!scnBox)return;scnBox.querySelectorAll('[data-clock]').forEach(e=>e.innerHTML=`<b>${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</b>`)}
+const scnDigit=v=>`<div class="digit" data-v="${v}"><span class="h up"><b>${v}</b></span><span class="h dn"><b>${v}</b></span><span class="h fu"><b>${v}</b></span><span class="h fd"><b>${v}</b></span></div>`;
+function scnSetDigit(el,v){const old=el.dataset.v;if(old===v)return;el.dataset.v=v;const q=c=>el.querySelector(c+' b');
+  q('.up').textContent=v;q('.dn').textContent=old;q('.fu').textContent=old;q('.fd').textContent=v;
+  el.classList.remove('flip');void el.offsetWidth;el.classList.add('flip');
+  clearTimeout(el._t);el._t=setTimeout(()=>{q('.dn').textContent=v;q('.fu').textContent=v;el.classList.remove('flip')},660)}
+let scnCdKey='';
+function scnCount(force){const box=scnBox&&scnBox.querySelector('[data-count]');if(!box)return;
+  const c=(S.cd||{})[scnCur]||{},end=Number(c.t)||0,left=Math.max(0,Math.round((end-Date.now())/1000));
+  const ck=end+':'+(c.s||0);if(ck!==scnCdKey){scnCdKey=ck;force=true}
+  if(!end){box.innerHTML='';box.style.display='none';box.classList.remove('final');scnSilk.speed(1);scnSilk.strength(1);return}
+  box.style.display='flex';
+  if(!left){if(!box.dataset.done){box.dataset.done='1';box.classList.remove('final');box.innerHTML=`<div class="done t-title">${SCN_DONE[scnCur]||'On arrive !'}</div>`;
+    scnSilk.speed(1.4);scnSilk.strength(1.25);setTimeout(()=>{scnSilk.speed(1);scnSilk.strength(1)},6000)}return}
+  const mm=String(Math.min(99,Math.floor(left/60))).padStart(2,'0'),ss=String(left%60).padStart(2,'0');
+  const charge=Math.max(0,Math.min(1,(60-left)/60));scnSilk.speed(1+charge*2.2);scnSilk.strength(1+charge*.5);
+  box.classList.toggle('final',left<=10);
+  const total=Math.max(1,(end-(Number(c.s)||end-left*1000))/1000),pct=Math.max(0,Math.min(100,left/total*100));
+  if(force||box.dataset.done||!box.querySelector('.scd')){delete box.dataset.done;
+    const grp=(a,l)=>`<div class="cd-grp"><div class="digits">${scnDigit(a[0])}${scnDigit(a[1])}</div><span class="cd-l">${l}</span></div>`;
+    box.innerHTML=`<div class="scd">${grp(mm,'MIN')}<span class="colon"><i></i><i></i></span>${grp(ss,'SEC')}</div><div class="cd-bar"><i style="width:${pct}%"></i></div>`;return}
+  const now=mm+ss;box.querySelectorAll('.digit').forEach((d,i)=>scnSetDigit(d,now[i]));box.querySelector('.cd-bar i').style.width=pct+'%'}
+setInterval(()=>{if(scnCur&&S){scnCount();scnClock()}},1000);
 const st=document.getElementById('st');
 function paint(){
   if(!S||!S.match)return;
   if(route==='pov')paintPov();
+  paintScene(FIXED[route]||((route==='tout'||route==='scenes')?S.program:''));
   alertSound();
   const L=layersFor();
   L.forEach(([k,f])=>{let el=st.querySelector(`[data-l="${k}"]`);if(!el){el=document.createElement('div');el.dataset.l=k;st.appendChild(el)}
