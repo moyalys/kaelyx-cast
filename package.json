@@ -1,7 +1,7 @@
 {
   "name": "kaelyx-cast-studio",
   "productName": "KAELYX CAST STUDIO",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "description": "Outil de production pour les casts de Kaelyx E-Sport",
   "main": "main.js",
   "author": "Kaelyx E-Sport",
