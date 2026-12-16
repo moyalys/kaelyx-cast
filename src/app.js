@@ -102,6 +102,7 @@ const povL=()=>pLs()[povLi()];
 const povLive=()=>pLs().find(l=>l.id===S.pov.layout)||pLs()[0];
 const povSlotCount=l=>Math.max(1,...((l&&l.items)||[]).filter(i=>i.kind==='pov').map(i=>i.slot+1));
 const pById=id=>S.players.find(p=>p.id===id);
+const povPl=()=>S.players.filter(p=>p.povOn!==false);
 const povPlayer=slot=>pById(S.pov.slots[slot]);
 function povLabel(i){if(i.kind==='cam'||i.kind==='logo')return POV_KINDS[i.kind];const p=povPlayer(i.slot);return`${POV_KINDS[i.kind]} ${i.slot+1}${p?' · '+p.name:''}`}
 const pct=(v,t)=>(v/t*100)+'%';
@@ -109,12 +110,12 @@ const povBoxS=i=>`left:${pct(i.x,1920)};top:${pct(i.y,1080)};width:${pct(i.w,192
 const povSaveSoon=()=>{clearTimeout(povSaveT);povSaveT=setTimeout(push,120)};
 /* remet l'état des POV d'aplomb (joueurs identifiés, emplacements, mise en page en direct) */
 function povNormalize(){
-  S.players.forEach(p=>{if(!p.id)p.id=uid('p');const d={cat:'esport',role:'Joueur',game:'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};for(const k in d)if(p[k]===undefined)p[k]=d[k]});
+  S.players.forEach(p=>{if(!p.id)p.id=uid('p');const d={povOn:true,cat:'esport',role:'Joueur',game:'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};for(const k in d)if(p[k]===undefined)p[k]=d[k]});
   if(!Array.isArray(S.pov.layouts)||!S.pov.layouts.length)S.pov.layouts=POV_PRESETS();
   S.pov.layouts.forEach(l=>{l.items=(l.items||[]).filter(Boolean);l.items.forEach(i=>{if(!i.id)i.id=uid('i')})});
   if(!S.pov.layouts.some(l=>l.id===S.pov.layout))S.pov.layout=S.pov.layouts[0].id;
-  let s=(S.pov.slots||[]).map(x=>String(x??'')).filter((x,i,a)=>!x||pById(x));
-  if(!s.filter(Boolean).length){const m=S.players[Number(S.pov.main)||0];s=[...(m?[m.id]:[]),...S.players.filter(p=>p!==m).map(p=>p.id)]}
+  let s=(S.pov.slots||[]).map(x=>String(x??'')).map(x=>x&&pById(x)&&pById(x).povOn!==false?x:'');
+  if(!s.filter(Boolean).length){const L=povPl(),m=L[0];s=L.map(p=>p.id)}
   S.pov.slots=s.slice(0,8);
 }
 function povSync(){const L=povL(),c=$('povCanvas');if(!c||!L)return;
@@ -384,7 +385,7 @@ function miniScore(){
   return`<div class="ms">${S.match.teams.map((t,i)=>`<div style="--c:${col(t.color)}"><i class="sq"></i><span>${esc(t.tag)}</span><span class="chips">${B('−','score',`data-i="${i}" data-d="-1" aria-label="Retirer un point"`,'xs')}<b>${t.score}</b>${B('+','score',`data-i="${i}" data-d="1" aria-label="Ajouter un point"`,'xs v')}</span></div>`).join('')}</div>`}
 const cdRows=()=>[['starting','Starting soon'],['pause','BRB / pause'],['ending','Fin de stream']].map(([k,l])=>`<div class="cdr"><div><b>${l}</b><span class="cd" data-k="${k}">--:--</span></div><div class="chips">${B('5 min','cdQuick',`data-k="${k}" data-m="5"`,'sm v2')}${B('10 min','cdQuick',`data-k="${k}" data-m="10"`,'sm v2')}${B('+1','cdAdd',`data-k="${k}"`,'sm')}${B('■','cdClear',`data-k="${k}" aria-label="Arrêter"`,'sm')}</div></div>`).join('');
 const povLayouts=()=>`<div class="chips">${pLs().map(l=>B(esc(l.name),'povLayout',`data-k="${esc(l.id)}"`,'sm '+(S.pov.layout===l.id?'on':''))).join('')}</div>`;
-const povMains=()=>{const n=povSlotCount(povLive());return`<div class="chips">${S.players.map(p=>{const at=S.pov.slots.indexOf(p.id);return B(esc(p.name)+(at>0&&at<n?` <small>· POV ${at+1}</small>`:''),'povMain',`data-id="${esc(p.id)}"`,'sm '+(at===0?'on':''))}).join('')||'<span class="mu">Ajoutez des joueurs dans la page Joueurs</span>'}</div>`};
+const povMains=()=>{const n=povSlotCount(povLive());return`<div class="chips">${povPl().map(p=>{const at=S.pov.slots.indexOf(p.id);return B(esc(p.name)+(at>0&&at<n?` <small>· POV ${at+1}</small>`:''),'povMain',`data-id="${esc(p.id)}"`,'sm '+(at===0?'on':''))}).join('')||(S.players.length?'<span class="mu">Tous les joueurs sont masqués des POV (interrupteur « Visible dans les POV » dans l\'onglet Joueurs)</span>':'<span class="mu">Ajoutez des joueurs dans la page Joueurs</span>')}</div>${S.players.length>povPl().length?`<p class="hint" style="margin:8px 0 0">${S.players.length-povPl().length} joueur(s) masqué(s) des POV.</p>`:''}`};
 P.regie=()=>{const left=S.check.items.filter(i=>!i.d).length;
  return`<button class="ckbar" data-act="go" data-p="checklist"><span>Check-list : ${left?`${left} point${left>1?'s':''} à vérifier avant le live`:'tout est prêt pour le live'}</span><span class="lk">Voir →</span></button>`+
  card('Transitions',`<div class="btns">${B(ico('bolt')+'Lancer le stinger<kbd>Ctrl Maj S</kbd>','stinger','','v xl')}${B('Animation logo (POV)<kbd>Ctrl Maj P</kbd>','logoAnim','','v2 xl')}</div>`,LK('Réglages','alertes'),'tr')+
@@ -432,7 +433,7 @@ P.conducteur=()=>card('En cours',rosNow()+`<div class="btns">${B(S.ros.idx<0?'D�
   <div class="btns" style="margin-top:12px">${B('Ajouter un segment','add','data-p="ros.items"','o')}</div><p class="mu" id="rosTotal" style="margin:14px 0 0"></p>`);
 
 P.pov=()=>P.pov0()+P.pov2()+povEditor();
-P.pov0=()=>{const n=povSlotCount(povLive()),opts=[['','— aucun —'],...S.players.map(p=>[p.id,p.name])];
+P.pov0=()=>{const n=povSlotCount(povLive()),opts=[['','— aucun —'],...povPl().map(p=>[p.id,p.name])];
  return card('En direct',`${povLayouts()}<span class="lbl mt">Mettre en grand (POV 1)</span>${povMains()}
   ${S.players.length?'':`<div class="empty"><b>Aucun joueur à mettre en grand</b><span>Les POV affichent les joueurs créés dans l'onglet Joueurs.</span>${B('Ajouter un joueur','go','data-p="joueurs"','v')}</div>`}
   <div class="row mt">${Array.from({length:n},(_,s)=>SEL(s?`POV ${s+1} (petite)`:'POV 1 (principale)',`pov.slots.${s}`,opts,'data-rb')).join('')}
@@ -443,7 +444,7 @@ P.pov2=()=>card('Son & image des POV',`<div class="row">${SEL('Qui on entend','p
    ${SEL('Qualité de la POV principale','pov.qMain',[['chunked','Source (jusqu\'à 1080p60)'],['1080p60','1080p'],['720p60','720p 60 i/s'],['720p30','720p 30 i/s'],['auto','Automatique']])}
    ${SEL('Qualité des petites POV','pov.qSmall',[['480p30','480p (conseillé)'],['360p30','360p (plus léger)'],['720p30','720p'],['auto','Automatique']])}</div>
   <div class="btns" style="margin-bottom:16px">${SW('pov.preload','Précharger les joueurs (passage en grand instantané, 6 max)')}</div>
-  ${S.players.length?S.players.map((p,i)=>{const v=p.vol==null?100:p.vol,c=twChan(p.twitch);return`<div class="snd"><b>${esc(p.name)}</b>${SW('players.'+i+'.mute','Couper')}
+  ${povPl().length?S.players.map((p,i)=>{if(p.povOn===false)return'';const v=p.vol==null?100:p.vol,c=twChan(p.twitch);return`<div class="snd"><b>${esc(p.name)}</b>${SW('players.'+i+'.mute','Couper')}
    <label class="vol"><input type="range" min="0" max="100" data-num data-b="players.${i}.vol" value="${v}" data-vl="pv-${i}" aria-label="Volume ${esc(p.name)}"><span id="pv-${i}">${v} %</span></label>
    <span class="mu" style="font-size:13px">${c?'twitch.tv/'+esc(c):'Twitch non renseigné'}</span><small>Le volume et la coupure s'appliquent sans recharger la vidéo</small></div>`}).join(''):'<p class="hint">Aucun joueur pour l\'instant.</p>'}
   <p class="hint" style="margin-top:12px"><b>Plafond garanti</b> : dans Streamlabs ou OBS, ajoute sur la source <b>/pov</b> le filtre audio <b>Limiteur</b> (seuil −6 dB par exemple). Aucun son des POV ne passera au-dessus, même sur un cri ou une explosion.</p>`,LK('Joueurs','joueurs'));
@@ -457,8 +458,8 @@ P.joueurs=()=>card('Nouveau joueur',`<form class="addp" data-form="add-player"><
  (S.players.length?'':`<div class="empty"><b>Aucun joueur pour l'instant</b><span>Écris un pseudo ci-dessus puis clique sur « Créer l'overlay ». Il apparaîtra aussi dans les POV, le lower third et la régie.</span></div>`)+
  PCATS.map(([ck,cl])=>{const list=S.players.map((p,i)=>[p,i]).filter(([p])=>(p.cat||'esport')===ck);
    return`<div class="pcat"><h2>${cl}</h2><span>${list.length} joueur${list.length>1?'s':''}</span></div>`+(list.length?list.map(([p,i])=>pCard(p,i)).join(''):`<p class="hint pcat-empty">Aucun joueur dans cette catégorie.</p>`)}).join('');
-const pCard=(p,i)=>{const c=twChan(p.twitch),route='p/'+p.id;return`<section class="card pcard ${pvRoute===route?'act':''}" data-drop-photo="${i}">
-  <header class="phd">${thumb(p)}<div class="grow"><h2>${esc(p.name)}</h2><code>${url(route)}</code></div>
+const pCard=(p,i)=>{const c=twChan(p.twitch),route='p/'+p.id;return`<section class="card pcard ${pvRoute===route?'act':''} ${p.povOn===false?'povoff':''}" data-drop-photo="${i}">
+  <header class="phd">${thumb(p)}<div class="grow"><h2>${esc(p.name)}${p.povOn===false?'<span class="offtag">Hors POV</span>':''}</h2><code>${url(route)}</code></div>
    <div class="cr">${B('Photo…','photoUp',`data-i="${i}" title="Ou glisse une image sur la carte"`,'sm')}${B('Aperçu','pvSet',`data-r="${route}"`,'sm o')}${B('Copier l\'URL','copy',`data-u="${url(route)}"`,'sm o')}${p.photo?B('Retirer la photo','photoDel',`data-i="${i}"`,'sm o'):''}
    <button class="x" data-act="del" data-p="players" data-i="${i}" aria-label="Supprimer ${esc(p.name)}">✕</button></div></header>
   <div class="row">${F('Pseudo affiché',`players.${i}.name`,'data-rb')}${SEL('Catégorie',`players.${i}.cat`,PCATS,'data-rb')}${F('Rôle',`players.${i}.role`,'placeholder="Joueur, Coach, Caster…"')}
@@ -467,7 +468,7 @@ const pCard=(p,i)=>{const c=twChan(p.twitch),route='p/'+p.id;return`<section cla
    ${F('X',`players.${i}.x`,'placeholder="@compte"')}
    ${SEL('Position cam',`players.${i}.camPos`,[['bl','Bas gauche'],['br','Bas droite'],['tl','Haut gauche'],['tr','Haut droite']])}
    ${SEL('Taille cam',`players.${i}.camSize`,[['s','Petite'],['m','Moyenne'],['l','Grande'],['xl','Très grande']])}</div>
-  <div class="btns" style="gap:22px">${SW(`players.${i}.camVisible`,'Cadre webcam')}${SW(`players.${i}.showTag`,'Tag équipe')}${SW(`players.${i}.showSocial`,'Réseau du joueur')}${SW(`players.${i}.showTicker`,'Ticker en bas')}
+  <div class="btns" style="gap:22px">${SW(`players.${i}.povOn`,'Visible dans les POV')}${SW(`players.${i}.camVisible`,'Cadre webcam')}${SW(`players.${i}.showTag`,'Tag équipe')}${SW(`players.${i}.showSocial`,'Réseau du joueur')}${SW(`players.${i}.showTicker`,'Ticker en bas')}
    ${c?B('Ouvrir sa chaîne','open',`data-u="https://www.twitch.tv/${c}"`,'sm o'):''}</div>
   ${p.showTicker&&!S.layers.ticker?'<p class="hint" style="margin-top:10px">Le ticker est éteint : active « Ticker visible » dans l\'onglet Ticker pour qu\'il apparaisse.</p>':''}</section>`};
 P.alertes=()=>card('Stinger',`<div class="row">${F('Durée (secondes)','fx.stingerDur','type="number" min="0.6" max="5" step="0.1" data-num')}${OBS.ok?SEL('Scène OBS à mi-transition','fx.stingerObs',[['','Aucune'],...OBS.scenes.map(n=>[n,n])]):F('Scène OBS à mi-transition','fx.stingerObs','placeholder="Nom de la scène OBS (optionnel)"')}</div>
@@ -588,7 +589,8 @@ const ACT={
   scene:d=>goScene(d.s),
   obsScene:d=>obsScene(d.n),
   layer:d=>{commit(S=>S.layers[d.k]=!S.layers[d.k],true);if(d.k==='lower'&&S.layers.lower){S.lower.n++;push();armLower()}},
-  toggle:d=>{commit(S=>setP(S,d.p,!getP(S,d.p)),true);if(d.p==='layers.lower'&&S.layers.lower)armLower()},
+  toggle:d=>{const pm=d.p.match(/^players\.(\d+)\.povOn$/);if(pm){const p=S.players[+pm[1]],on=p.povOn===false;commit(S=>{p.povOn=on;if(!on)S.pov.slots=S.pov.slots.map(x=>x===p.id?'':x)},true);toast(on?p.name+' visible dans les POV':p.name+' masqué des POV');return}
+    commit(S=>setP(S,d.p,!getP(S,d.p)),true);if(d.p==='layers.lower'&&S.layers.lower)armLower()},
   score:d=>commit(S=>{const t=S.match.teams[d.i];t.score=Math.max(0,t.score+Number(d.d))},true),
   swap:()=>commit(S=>{S.match.teams.reverse();S.winner=S.winner?0:1},true),
   resetScore:()=>commit(S=>S.match.teams.forEach(t=>t.score=0),true),
@@ -599,7 +601,7 @@ const ACT={
   preset:d=>{const p=S.presets[d.i];showLower(p.title,p.sub)},
   casterLower:d=>{const c=S.casters[d.i];showLower(c.name,c.handle)},
   addPreset:()=>{commit(S=>S.presets.push({title:S.lower.title,sub:S.lower.sub}),true);toast('Preset enregistré')},
-  add:d=>commit(S=>getP(S,d.p).push({casters:{name:'Nouveau caster',handle:''},'ros.items':{t:'Nouveau segment',d:5},players:{id:uid('p'),name:'Nouveau joueur',cat:'esport',role:'Joueur',game:'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false},'check.items':{t:'Nouveau point',d:false}}[d.p]||'Nouveau message'),true),
+  add:d=>commit(S=>getP(S,d.p).push({casters:{name:'Nouveau caster',handle:''},'ros.items':{t:'Nouveau segment',d:5},players:{id:uid('p'),povOn:true,name:'Nouveau joueur',cat:'esport',role:'Joueur',game:'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false},'check.items':{t:'Nouveau point',d:false}}[d.p]||'Nouveau message'),true),
   del:d=>commit(S=>{const gone=getP(S,d.p).splice(Number(d.i),1)[0];if(d.p==='players'&&gone)S.pov.slots=S.pov.slots.map(x=>x===gone.id?'':x);if(d.p==='ros.items'&&S.ros.idx>=S.ros.items.length)S.ros.idx=-1},true),
   cdQuick:d=>commit(S=>S.cd[d.k].t=Date.now()+Number(d.m)*60000),
   cdAdd:d=>commit(S=>S.cd[d.k].t=Math.max(Date.now(),Number(S.cd[d.k].t)||Date.now())+60000),
@@ -665,7 +667,7 @@ document.addEventListener('change',e=>{const el=e.target;
 function setPhoto(i,file){readImg(file,400,u=>{commit(S=>S.players[i].photo=u,true);toast('Photo ajoutée')})}
 document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form!=='add-player')return;e.preventDefault();
   const pseudo=f.pseudo.value.trim();if(!pseudo)return;
-  commit(S=>{const p={id:uid('p'),name:pseudo,cat:f.cat.value||'esport',role:'Joueur',game:f.game.value,twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};S.players.push(p);if(!S.pov.slots.includes(p.id)){const k=S.pov.slots.indexOf('');if(k>=0)S.pov.slots[k]=p.id;else if(S.pov.slots.length<8)S.pov.slots.push(p.id)}},true);
+  commit(S=>{const p={id:uid('p'),povOn:true,name:pseudo,cat:f.cat.value||'esport',role:'Joueur',game:f.game.value,twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};S.players.push(p);if(!S.pov.slots.includes(p.id)){const k=S.pov.slots.indexOf('');if(k>=0)S.pov.slots[k]=p.id;else if(S.pov.slots.length<8)S.pov.slots.push(p.id)}},true);
   toast(`Overlay de ${pseudo} créé`)});
 document.addEventListener('dragover',e=>{if(e.target.closest('[data-drop-photo]')){e.preventDefault();e.target.closest('[data-drop-photo]').classList.add('drop')}});
 document.addEventListener('dragleave',e=>{const c=e.target.closest('[data-drop-photo]');if(c)c.classList.remove('drop')});
@@ -683,7 +685,7 @@ function palAll(){return[
   {l:'Lancer le stinger',g:'Transition',f:()=>ACT.stinger()},{l:'Animation logo (POV)',g:'Transition',f:()=>ACT.logoAnim()},
   ...ALERTS.map(([k,l])=>({l:'Alerte de test : '+l,g:'Alerte',f:()=>ACT.alert({k})})),
   ...pLs().map(l=>({l:'Mise en page : '+l.name,g:'POV',f:()=>ACT.povLayout({k:l.id})})),
-  ...S.players.map(p=>({l:'POV en grand : '+p.name,g:'POV',f:()=>ACT.povMain({id:p.id})})),
+  ...povPl().map(p=>({l:'POV en grand : '+p.name,g:'POV',f:()=>ACT.povMain({id:p.id})})),
   ...S.players.map((p,i)=>({l:'Bandeau joueur : '+p.name,g:'Bandeau',f:()=>ACT.playerLower({i})})),
   ...[['starting','Starting soon'],['pause','Pause'],['ending','Fin de stream']].map(([k,l])=>({l:'Compte à rebours 10 min : '+l,g:'Chrono',f:()=>ACT.cdQuick({k,m:10})})),
   {l:'Segment suivant du conducteur',g:'Conducteur',f:()=>ACT.rosNext()},

@@ -114,7 +114,7 @@ setInterval(()=>{const now=Date.now();for(const k in povEls){const el=povEls[k],
   if(!pl)continue;try{if(pl.isPaused()||pl.getEnded())pl.play()}catch(e){}if(!el._off)povQuality(el)}},2000);
 /* mises en page (éditeur repris du Streampack V1) : POV, plaques, cams, logos, fond animé, transitions */
 const QLAYOUT=new URLSearchParams(location.search).get('layout');
-const byId=id=>(S.players||[]).find(p=>p.id===id);
+const byId=id=>(S.players||[]).find(p=>p.id===id&&p.povOn!==false);
 let povBg=null,povDeco=null,shownId=null,shownSlots=null,trT=null,povVid=null,lastLogo=null;
 /* transition : la vidéo WebM Kaelyx (2,65 s, fond transparent), accélérée ou ralentie selon la durée réglée ;
    la mise en page change au moment où le logo couvre l'écran (1,2 s sur 2,65 s) */
@@ -173,7 +173,7 @@ function paintPov(){
     el.classList.toggle('framed',!full);el.classList.toggle('main',el._main);
     povAudio(el);if(wasMain!==el._main||wasPark)setTimeout(()=>povQuality(el),300)});
   /* préchargement des autres joueurs (6 au total) */
-  if(P.preload!==false){let n=used.size;(S.players||[]).forEach(p=>{const key='p'+p.id,c=chan(p.twitch);if(used.has(key)||!c||n>=6)return;n++;used.add(key);
+  if(P.preload!==false){let n=used.size;(S.players||[]).forEach(p=>{const key='p'+p.id,c=chan(p.twitch);if(p.povOn===false||used.has(key)||!c||n>=6)return;n++;used.add(key);
     let el=povEls[key];if(!el){el=document.createElement('div');el.className='pvw';povEls[key]=el;povBox.insertBefore(el,povDeco)}
     el._p=p;el._main=false;if(el._ch!==c){el._ch=c;povMount(el,c)}
     if(!el._park){el._park=true;el.classList.add('park');el.classList.remove('main');povAudio(el);setTimeout(()=>povQuality(el),300)}})}
