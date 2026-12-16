@@ -68,26 +68,70 @@ function lSp(){const sp=S.sponsors;if(!sp||!sp.visible)return'';const it=sp.item
 function lGo(){const g=S.goal;if(!g||!g.visible)return'';const c=Number(g.cur)||0,m=Math.max(1,Number(g.max)||1),p=Math.min(100,c/m*100);
   return`<div class="goal"><div><small>${esc(g.label)}</small><b>${c} / ${m}</b></div><span><i style="width:${p.toFixed(1)}%"></i></span></div>`}
 
-/* POV : iframes Twitch persistantes */
-let povBox=null;const povEls={};
-const chan=c=>{c=String(c||'').trim().replace(/^https?:\/\/(www\.)?twitch\.tv\//i,'').split(/[/?#]/)[0];return/^[a-zA-Z0-9_]{2,25}$/.test(c)?c.toLowerCase():''};
+/* POV : lecteur Twitch officiel affiché directement (aucune capture, aucun réencodage = image fluide)
+   - démarrage automatique, relance si pause ou arrêt (vérifié toutes les 5 s)
+   - POV principale en qualité source, petites POV en 480p (réglable)
+   - son coupé / rétabli sans recharger la vidéo
+   - joueur hors ligne : carte Kaelyx, la POV repart seule quand il lance son live
+   Les publicités Twitch ne sont ni bloquées ni contournées. */
+let povBox=null;const povEls={};let twReady=null;
+const chan=c=>{c=String(c||'').trim().replace(/^@/,'').replace(/^https?:\/\/(www\.)?twitch\.tv\//i,'').split(/[/?#]/)[0];return/^[a-zA-Z0-9_]{2,25}$/.test(c)?c.toLowerCase():''};
+function loadTwitch(){if(twReady)return twReady;twReady=new Promise(res=>{const s=document.createElement('script');s.src='https://player.twitch.tv/js/embed/v1.js';s.onload=()=>res(!!(window.Twitch&&Twitch.Player));s.onerror=()=>{twReady=null;res(false)};document.head.appendChild(s)});return twReady}
 function povRects(l){
   if(l==='solo')return[[0,0,1920,1080]];
   if(l==='cote')return[[0,270,960,540],[960,270,960,540]];
   if(l==='quatuor')return[[0,0,960,540],[960,0,960,540],[0,540,960,540],[960,540,960,540]];
   return[[24,118,1476,830],...[0,1,2,3].map(i=>[1524,118+i*212,372,209])];
 }
+function povAudio(el){/* qui on entend + volume du joueur, sans recharger */
+  const P=S.pov||{},p=el._p||{},who=P.audio||'main';
+  const heard=!PREVIEW&&!el._park&&(who==='all'||(who==='main'&&el._main));
+  const vol=Math.max(0,Math.min(1,(p.vol==null?100:Number(p.vol))/100));
+  try{if(el._pl){el._pl.setMuted(!heard||p.mute===true);el._pl.setVolume(vol)}}catch(e){}
+}
+function povQuality(el){const P=S.pov||{},want=el._park?'160p30':el._main?(P.qMain||'chunked'):(P.qSmall||'480p30');
+  try{const pl=el._pl;if(!pl)return;const qs=pl.getQualities()||[];if(!qs.length)return;
+    let q=qs.find(x=>x.group===want||x.name===want);
+    if(!q&&want!=='auto'){const h=parseInt(want)||1080;q=qs.filter(x=>x.group!=='auto'&&parseInt(x.name)<=h).sort((a,b)=>parseInt(b.name)-parseInt(a.name))[0]}
+    if(q&&pl.getQuality()!==q.group)pl.setQuality(q.group)}catch(e){}}
+function povCard(el,txt){let c=el.querySelector('.pvo');if(!txt){if(c)c.remove();return}
+  if(!c){c=document.createElement('div');c.className='pvo';el.insertBefore(c,el.querySelector('.pvn'))}
+  const u=img(S.brand.logo)||'/img/logo.png';c.innerHTML=`<img src="${u}" alt=""><b></b><span></span>`;c.querySelector('b').textContent=(el._p||{}).name||'';c.querySelector('span').textContent=txt}
+async function povMount(el,c){
+  el.innerHTML='<div class="pvp"></div><span class="pvn"></span>';el._pl=null;el._off=false;el._t0=Date.now();
+  const ok=await loadTwitch();if(el._ch!==c)return;
+  if(!ok){el.querySelector('.pvp').innerHTML=`<iframe src="https://player.twitch.tv/?channel=${c}&parent=localhost&parent=127.0.0.1&muted=true&autoplay=true" allow="autoplay; fullscreen"></iframe>`;return}
+  const box=el.querySelector('.pvp');box.id='tw'+Math.random().toString(36).slice(2);
+  const P=Twitch.Player,pl=new P(box.id,{channel:c,width:'100%',height:'100%',parent:['localhost','127.0.0.1'],autoplay:true,muted:true});el._pl=pl;
+  const on=(ev,f)=>ev&&pl.addEventListener(ev,()=>{if(el._pl===pl)f()});
+  on(P.READY,()=>{povAudio(el);try{pl.play()}catch(e){}});
+  on(P.PLAYING,()=>{el._off=false;el._play=Date.now();povCard(el,'');povAudio(el);setTimeout(()=>povQuality(el),1500)});
+  on(P.OFFLINE,()=>{el._off=true;povCard(el,'Hors ligne · la POV revient dès le début du live')});
+  on(P.ONLINE,()=>{el._off=false;povCard(el,'');try{pl.play()}catch(e){}});
+  on(P.ENDED,()=>{try{pl.play()}catch(e){}});
+  on(P.PLAYBACK_BLOCKED,()=>{try{pl.setMuted(true);pl.play()}catch(e){}setTimeout(()=>povAudio(el),800)});
+}
+/* surveillance : relance automatique */
+setInterval(()=>{for(const k in povEls){const el=povEls[k],pl=el._pl;if(!pl||el._off)continue;
+  try{if(pl.isPaused()||pl.getEnded())pl.play()}catch(e){}povQuality(el)}},5000);
 function paintPov(){
   if(!povBox){povBox=document.createElement('div');povBox.className='povb';st.prepend(povBox)}
   const P=S.pov||{},pl=S.players||[];povBox.style.display=P.visible===false?'none':'';
+  if(!pl.length){for(const k in povEls){povEls[k].remove();delete povEls[k]}return}
   const main=Math.min(Math.max(0,Number(P.main)||0),pl.length-1),order=[main,...pl.map((_,i)=>i).filter(i=>i!==main)];
   const R=povRects(P.layout||'solo'),used=new Set();
   order.slice(0,R.length).forEach((pi,n)=>{const p=pl[pi];if(!p)return;const c=chan(p.twitch),key='p'+pi;used.add(key);
     let el=povEls[key];if(!el){el=document.createElement('div');el.className='pvw';povEls[key]=el;povBox.appendChild(el)}
-    const muted=n!==0,src=c?`https://player.twitch.tv/?channel=${c}&parent=localhost&parent=127.0.0.1&muted=${muted}&autoplay=true`:'';
-    if(el._src!==src){el._src=src;el.innerHTML=(src?`<iframe src="${src}" allow="autoplay; fullscreen" scrolling="no"></iframe>`:`<div class="pve">Chaîne Twitch non renseignée</div>`)+`<span class="pvn"></span>`}
+    el._p=p;const wasMain=el._main,wasPark=el._park;el._main=n===0;el._park=false;el.classList.remove('park');
+    if(el._ch!==c){el._ch=c;if(c)povMount(el,c);else{el.innerHTML='<div class="pve">Chaîne Twitch non renseignée</div><span class="pvn"></span>';el._pl=null}}
     el.querySelector('.pvn').textContent=p.name;
-    const[x,y,w,h]=R[n];Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});el.classList.toggle('main',n===0)});
+    const[x,y,w,h]=R[n];Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});el.classList.toggle('main',n===0);
+    povAudio(el);if(wasMain!==el._main||wasPark)setTimeout(()=>povQuality(el),300)});
+  /* préchargement : jusqu'à 6 joueurs au total restent chargés (160p, muets, invisibles) pour un passage en grand instantané */
+  if(P.preload!==false){let n=used.size;pl.forEach((p,pi)=>{const key='p'+pi,c=chan(p.twitch);if(used.has(key)||!c||n>=6)return;n++;used.add(key);
+    let el=povEls[key];if(!el){el=document.createElement('div');el.className='pvw';povEls[key]=el;povBox.appendChild(el)}
+    el._p=p;el._main=false;if(el._ch!==c){el._ch=c;povMount(el,c)}
+    if(!el._park){el._park=true;el.classList.add('park');el.classList.remove('main');povAudio(el);setTimeout(()=>povQuality(el),300)}})}
   for(const k in povEls)if(!used.has(k)){povEls[k].remove();delete povEls[k]}
 }
 

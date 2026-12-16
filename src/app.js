@@ -18,7 +18,7 @@ const DEF={
   cd:{starting:{t:0,label:'Le live commence dans'},pause:{t:0,label:'On revient dans'},ending:{t:0,label:'Fin du stream dans'}},
   org:'KAELYX ESPORT',
   players:[{name:'Yayaz',role:'Joueur',twitch:''},{name:'Cherot',role:'Joueur',twitch:''},{name:'Haku',role:'Joueur',twitch:''}],
-  pov:{visible:true,layout:'solo',main:0},
+  pov:{visible:true,layout:'solo',main:0,audio:'main',qMain:'chunked',qSmall:'480p30',preload:true},
   fx:{stinger:0,logo:0,stingerDur:1.6,logoDur:1.6,alertDur:6,alert:null,stingerObs:''},
   sponsors:{visible:false,interval:8,items:[]},
   goal:{visible:false,label:'Objectif subs',cur:0,max:50,kind:'subs'},
@@ -317,12 +317,24 @@ P.conducteur=()=>card('En cours',rosNow()+`<div class="btns">${B(S.ros.idx<0?'D�
   card('Déroulé',`<p class="sample">Conducteur d'exemple, modifiable.</p>${S.ros.items.map((s,i)=>`<div class="li ros ${i===S.ros.idx?'cur':i<S.ros.idx?'done':''}"><span class="n">${i+1}</span><input data-b="ros.items.${i}.t" value="${esc(s.t)}" aria-label="Segment"><input type="number" min="0" data-num data-b="ros.items.${i}.d" value="${esc(s.d)}" aria-label="Durée en minutes">${X('ros.items',i)}</div>`).join('')}
   <div class="btns" style="margin-top:12px">${B('Ajouter un segment','add','data-p="ros.items"','o')}</div><p class="mu" id="rosTotal" style="margin:14px 0 0"></p>`);
 
-P.pov=()=>card('En direct',`<div class="btns" style="margin-bottom:18px">${SW('pov.visible','Afficher les POV')}</div>${povLayouts()}<span class="lbl mt">Mettre en grand (POV 1)</span>${povMains()}
+P.pov=()=>P.pov0()+P.pov2();
+P.pov0=()=>card('En direct',`<div class="btns" style="margin-bottom:18px">${SW('pov.visible','Afficher les POV')}</div>${povLayouts()}<span class="lbl mt">Mettre en grand (POV 1)</span>${povMains()}
   <div class="btns mt">${B('Jouer l\'animation logo','logoAnim','','v2')}</div><p class="hint" style="margin-top:12px">Seule la POV principale a le son. Les autres POV sont muettes pour éviter les doublons audio.</p>`,LK('Joueurs','joueurs'))+
  card('Mises en page',`<p class="hint"><b>Solo</b> : la POV principale en plein écran. <b>Côte à côte</b> : deux POV de même taille. <b>Quatuor</b> : quatre POV en 2 × 2. <b>Duo POV</b> : la POV principale en grand, les autres en petit à droite.</p>`);
+P.pov2=()=>card('Son & image des POV',`<div class="row">${SEL('Qui on entend','pov.audio',[['main','POV principale seulement'],['all','Toutes les POV'],['none','Aucune (muettes)']])}
+   ${SEL('Qualité de la POV principale','pov.qMain',[['chunked','Source (jusqu\'à 1080p60)'],['1080p60','1080p'],['720p60','720p 60 i/s'],['720p30','720p 30 i/s'],['auto','Automatique']])}
+   ${SEL('Qualité des petites POV','pov.qSmall',[['480p30','480p (conseillé)'],['360p30','360p (plus léger)'],['720p30','720p'],['auto','Automatique']])}</div>
+  <div class="btns" style="margin-bottom:16px">${SW('pov.preload','Précharger les joueurs (passage en grand instantané, 6 max)')}</div>
+  ${S.players.length?S.players.map((p,i)=>{const v=p.vol==null?100:p.vol,c=twChan(p.twitch);return`<div class="snd"><b>${esc(p.name)}</b>${SW('players.'+i+'.mute','Couper')}
+   <label class="vol"><input type="range" min="0" max="100" data-num data-b="players.${i}.vol" value="${v}" data-vl="pv-${i}" aria-label="Volume ${esc(p.name)}"><span id="pv-${i}">${v} %</span></label>
+   <span class="mu" style="font-size:13px">${c?'twitch.tv/'+esc(c):'Twitch non renseigné'}</span><small>Le volume et la coupure s'appliquent sans recharger la vidéo</small></div>`}).join(''):'<p class="hint">Aucun joueur pour l\'instant.</p>'}
+  <p class="hint" style="margin-top:12px"><b>Plafond garanti</b> : dans Streamlabs ou OBS, ajoute sur la source <b>/pov</b> le filtre audio <b>Limiteur</b> (seuil −6 dB par exemple). Aucun son des POV ne passera au-dessus, même sur un cri ou une explosion.</p>`,LK('Joueurs','joueurs'));
 P.joueurs=()=>card('Joueurs',`<div class="row" style="max-width:420px">${F('Nom de la structure (sous-titre des bandeaux)','org')}</div>
-  <div class="li pl lh"><span class="lbl">Pseudo</span><span class="lbl">Rôle</span><span class="lbl">Chaîne Twitch</span><span></span></div>
-  ${S.players.map((p,i)=>`<div class="li pl"><input data-b="players.${i}.name" value="${esc(p.name)}" aria-label="Pseudo"><input data-b="players.${i}.role" value="${esc(p.role)}" aria-label="Rôle"><input data-b="players.${i}.twitch" value="${esc(p.twitch)}" placeholder="ex. kaelyx_esport" aria-label="Chaîne Twitch">${X('players',i)}</div>`).join('')}
+  <p class="hint">La case <b>Twitch</b> sert aux POV : colle le lien de la chaîne (<b>twitch.tv/pseudo</b>) ou juste le pseudo. Le joueur streame normalement, sa POV s'affiche toute seule dans la source <b>/pov</b>.</p>
+  <div class="li pl lh"><span class="lbl">Pseudo</span><span class="lbl">Rôle</span><span class="lbl">Twitch</span><span></span><span></span></div>
+  ${S.players.map((p,i)=>{const c=twChan(p.twitch);return`<div class="li pl"><input data-b="players.${i}.name" value="${esc(p.name)}" aria-label="Pseudo"><input data-b="players.${i}.role" value="${esc(p.role)}" aria-label="Rôle">
+   <label class="twin"><span>twitch.tv/</span><input data-b="players.${i}.twitch" data-twp value="${esc(c||p.twitch)}" placeholder="pseudo de la chaîne" aria-label="Chaîne Twitch de ${esc(p.name)}"></label>
+   ${c?B('Ouvrir','open',`data-u="https://www.twitch.tv/${c}"`,'sm o'):'<span class="mu" style="font-size:12px">Pas de POV</span>'}${X('players',i)}</div>`}).join('')}
   <div class="btns">${B('Ajouter un joueur','add','data-p="players"','o')}</div>`);
 P.alertes=()=>card('Stinger',`<div class="row">${F('Durée (secondes)','fx.stingerDur','type="number" min="0.6" max="5" step="0.1" data-num')}${OBS.ok?SEL('Scène OBS à mi-transition','fx.stingerObs',[['','Aucune'],...OBS.scenes.map(n=>[n,n])]):F('Scène OBS à mi-transition','fx.stingerObs','placeholder="Nom de la scène OBS (optionnel)"')}</div>
   <p class="hint">Ajoutez la source <b>/stinger</b> tout en haut de vos scènes OBS. Si une scène OBS est choisie, OBS bascule au moment où le logo couvre l'écran.</p><div class="btns">${B(ico('bolt')+'Lancer le stinger','stinger','','v')}</div>`)+
@@ -476,6 +488,7 @@ const ACT={
   logoClear:d=>commit(S=>{if(d.i==='brand')S.brand.logo='';else S.match.teams[d.i].logo=''},true),
   obsOn:()=>{OBS.err='';obsConnect()},obsOff:()=>{obsClose();toast('OBS déconnecté')},
   copy:d=>{api.copy(d.u);toast('Lien copié')},
+  open:d=>api.open(d.u),
   pvSet:d=>{pvRoute=d.r;refresh()},
   pvCopy:()=>{api.copy($('pvUrl').textContent);toast('Lien copié')},
   pvOpen:()=>api.open($('pvUrl').textContent),
@@ -505,6 +518,7 @@ document.addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-b]
 document.addEventListener('change',e=>{const el=e.target;
   if(el.id==='pvSel'){pvRoute=el.value;refresh();return}
   if(el.matches('[data-b]')&&(el.dataset.rb!==undefined||el.tagName==='SELECT')){snap();bindVal(el);el.dataset.rb!==undefined?render():refresh();return}
+  if(el.matches('[data-twp]')){const c=twChan(el.value);if(c!==el.value){snap();setP(S,el.dataset.b,c);push()}render();return}
   if(el.matches('[data-logo]')&&el.files[0]){const k=el.dataset.logo;const nm=el.files[0].name.replace(/\.[^.]+$/,'');readImg(el.files[0],k==='brand'||k==='sp'?600:300,u=>{commit(S=>{if(k==='brand')S.brand.logo=u;else if(k==='sp')S.sponsors.items.push({name:nm,logo:u});else S.match.teams[k].logo=u},true);toast('Logo ajouté')})}
 });
 function readImg(file,max,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/png'))};im.onerror=()=>toast('Image illisible');im.src=r.result};r.readAsDataURL(file)}

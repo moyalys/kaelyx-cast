@@ -319,3 +319,9 @@ output.bump,.ms b.bump{display:inline-block;animation:bump .45s cubic-bezier(.2,
 input[type=range]{appearance:none;-webkit-appearance:none;height:6px;padding:0;border:0;background:linear-gradient(90deg,var(--v),var(--vl)) 0 0/var(--p,100%) 100% no-repeat,#3a3a42;border-radius:0;cursor:pointer}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:22px;background:#fff;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);box-shadow:0 0 8px var(--vl)}
 @media(max-width:1300px){.snd{grid-template-columns:110px auto minmax(120px,1fr)}.snd .chips{grid-column:1/-1}}
+
+.li.pl{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,1.3fr) auto 40px}
+.twin{display:flex;align-items:center;background:#18181c;border:1px solid #3b3b43}
+.twin span{padding-left:10px;color:var(--mu);font-size:13px;white-space:nowrap}
+.twin input{border:0;background:transparent;padding-left:2px}
+.twin:focus-within{border-color:var(--v)}
