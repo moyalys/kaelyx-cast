@@ -92,8 +92,10 @@ function povQuality(el){const P=S.pov||{},want=el._park?'160p30':el._main?(P.qMa
 function povCard(el,txt){let c=el.querySelector('.pvo');if(!txt){if(c)c.remove();return}
   if(!c){c=document.createElement('div');c.className='pvo';el.insertBefore(c,el.querySelector('.pvn'))}
   const u=img(S.brand.logo)||'/img/logo.png';c.innerHTML=`<img src="${u}" alt=""><b></b><span></span>`;c.querySelector('b').textContent=(el._p||{}).name||'';c.querySelector('span').textContent=txt}
+const MV=new URLSearchParams(location.search).has('mv');
 async function povMount(el,c){
   el.innerHTML='<div class="pvp"></div><span class="pvn"></span>';el._pl=null;el._off=false;el._t0=Date.now();
+  if(MV){el.querySelector('.pvp').innerHTML=`<div class="pve">twitch.tv/${esc(c)}</div>`;return}
   const ok=await loadTwitch();if(el._ch!==c)return;
   if(!ok){el.querySelector('.pvp').innerHTML=`<iframe src="https://player.twitch.tv/?channel=${c}&parent=localhost&parent=127.0.0.1&muted=true&autoplay=true" allow="autoplay; fullscreen"></iframe>`;return}
   const box=el.querySelector('.pvp');box.id='tw'+Math.random().toString(36).slice(2);
@@ -143,7 +145,7 @@ function paintPov(){
     povVid.addEventListener('ended',()=>povVid.classList.remove('on'));
     povBox.append(povBg,povDeco,povVid);st.prepend(povBox);
     starfield(povBg.querySelector('[data-stars]'),110);
-    try{if(typeof KXFX!=='undefined')KXFX.silk(povBg.querySelector('[data-silk]'),{focus:[.5,.5],strength:.85})}catch(e){}
+    try{if(typeof KXFX!=='undefined'&&!MV)KXFX.silk(povBg.querySelector('[data-silk]'),{focus:[.5,.5],strength:.85})}catch(e){}
     lastLogo=Number(S.fx&&S.fx.logo)||0}
   /* « Animation logo (POV) » de la régie : la même vidéo */
   const lg=Number(S.fx&&S.fx.logo)||0;if(lg!==lastLogo){lastLogo=lg;if(Date.now()-lg<3000)playSting(S.fx.logoDur)}
@@ -174,7 +176,7 @@ function paintPov(){
     el.classList.toggle('framed',!full);el.classList.toggle('main',el._main);
     povAudio(el);if(wasMain!==el._main||wasPark)setTimeout(()=>povQuality(el),300)});
   /* préchargement des autres joueurs (6 au total) */
-  if(P.preload!==false){let n=used.size;(S.players||[]).forEach(p=>{const key='p'+p.id,c=chan(p.twitch);if(p.povOn===false||used.has(key)||!c||n>=6)return;n++;used.add(key);
+  if(P.preload!==false&&!MV){let n=used.size;(S.players||[]).forEach(p=>{const key='p'+p.id,c=chan(p.twitch);if(p.povOn===false||used.has(key)||!c||n>=6)return;n++;used.add(key);
     let el=povEls[key];if(!el){el=document.createElement('div');el.className='pvw';povEls[key]=el;povBox.insertBefore(el,povDeco)}
     el._p=p;el._main=false;if(el._ch!==c){el._ch=c;povMount(el,c)}
     if(!el._park){el._park=true;el.classList.add('park');el.classList.remove('main');povAudio(el);setTimeout(()=>povQuality(el),300)}})}
@@ -288,7 +290,7 @@ function scnBuild(){scnBox=document.createElement('div');scnBox.className='scn';
    <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></div><div class="scnc"></div>`;
   st.prepend(scnBox);scnBg=scnBox.querySelector('.bg');scnC=scnBox.querySelector('.scnc');
   starfield(scnBox.querySelector('[data-stars]'),120);
-  try{if(typeof KXFX!=='undefined')scnSilk=KXFX.silk(scnBox.querySelector('[data-silk]'),{focus:[1340/1920,.5],strength:1})}catch(e){}
+  try{if(typeof KXFX!=='undefined'&&!MV)scnSilk=KXFX.silk(scnBox.querySelector('[data-silk]'),{focus:[1340/1920,.5],strength:1})}catch(e){}
   if(!scnSilk)scnSilk={speed(){},strength(){},focus(){}}}
 const scnData=k=>Object.assign({},SCN_DEF[k],((S.scenes||{})[k])||{});
 function scnSocials(){const so=S.socials||{};return[['twitch',so.twitch],['x',so.x],['youtube',so.youtube],['tiktok',so.tiktok],['discord',so.discord]].filter(x=>x[1])}
@@ -325,7 +327,7 @@ function paintScene(k){
       <div class="count" data-count></div>
       <div>${d.next?`<div class="next"><b>À suivre<em>»</em></b><span>${esc(d.next)}</span></div>`:''}<div class="ssocials">${soc}</div></div></div>`;
     scnCount(true)}
-  scnC.classList.remove('enter');if(enter){void scnC.offsetWidth;scnC.classList.add('enter')}
+  scnC.classList.remove('enter');if(enter&&!MV){void scnC.offsetWidth;scnC.classList.add('enter')}
   scnClock()}
 function scnClock(){if(!scnBox)return;scnBox.querySelectorAll('[data-clock]').forEach(e=>e.innerHTML=`<b>${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</b>`)}
 const scnDigit=v=>`<div class="digit" data-v="${v}"><span class="h up"><b>${v}</b></span><span class="h dn"><b>${v}</b></span><span class="h fu"><b>${v}</b></span><span class="h fd"><b>${v}</b></span></div>`;
@@ -365,8 +367,10 @@ function paint(){
 function tick(){const now=Date.now();st.querySelectorAll('.cd').forEach(e=>{const t=Number(e.dataset.t);e.textContent=t?mmss(t-now):'00:00'})}
 function fit(){const w=innerWidth,h=innerHeight,s=Math.min(w/1920,h/1080);st.style.setProperty('--s',s);st.style.setProperty('--x',(w-1920*s)/2+'px');st.style.setProperty('--y',(h-1080*s)/2+'px')}
 addEventListener('resize',fit);fit();
-const es=new EventSource('/events');
-es.onmessage=e=>{try{S=JSON.parse(e.data)}catch(x){return}paint()};
+if(MV&&document.fonts)document.fonts.ready.then(()=>setTimeout(()=>{scnKey='';if(S&&S.match)paint()},100));
+/* Multivue de l'application : l'état arrive de la fenêtre parente (pas de connexion au serveur, limitée à 6 par navigateur) */
+if(MV&&window.parent!==window)addEventListener('message',e=>{if(e.source!==window.parent||!e.data||!e.data.kcsState)return;try{S=JSON.parse(e.data.kcsState)}catch(x){return}paint()});
+else{const es=new EventSource('/events');es.onmessage=e=>{try{S=JSON.parse(e.data)}catch(x){return}paint()}}
 setInterval(tick,250);
 setInterval(()=>{if(S&&S.match)paint()},300);
 }

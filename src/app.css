@@ -372,3 +372,23 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 .scu{display:block;margin:-4px 0 14px;font:12.5px Consolas,monospace;color:#e0c6f2}
 .cdl{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:16px}
 .cdl .cd.big{min-width:84px;font:800 26px/1 var(--f);font-variant-numeric:tabular-nums;color:var(--vl);margin:0 6px}
+
+/* Régie façon V1 : 2 colonnes + multivue */
+.rg{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.ltr{align-items:center}.ltt{font-weight:700;color:var(--ink);margin-left:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px}
+.nopl{display:flex;align-items:center;gap:26px;padding:22px;border:1px dashed #4a4a52;background:linear-gradient(135deg,rgba(153,51,204,.14),transparent 60%)}
+.nopl>i{flex:none;display:grid;place-items:center;width:96px;height:96px;transform:rotate(45deg);background:linear-gradient(135deg,#9933CC,#561C73);box-shadow:0 0 0 14px rgba(153,51,204,.12),0 0 30px rgba(153,51,204,.35)}
+.nopl>i svg{transform:rotate(-45deg);width:34px;height:34px}
+.nopl b{display:block;font:italic 800 26px/1 var(--f);text-transform:uppercase;margin-bottom:8px}.nopl span{display:block;color:var(--mu);margin-bottom:14px;line-height:1.45}
+.mvh{margin:34px 0 14px}.mvh .kick{display:flex;align-items:center;gap:12px}.mvh p{margin:8px 0 0;color:var(--mu)}
+.mvh .claws{display:inline-flex;gap:4px;transform:skewX(-20deg)}.mvh .claws b{display:block;width:4px;height:16px;background:var(--v)}.mvh .claws b:nth-child(2){opacity:.65}.mvh .claws b:nth-child(3){opacity:.35}
+.mvg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:30px}
+.mvt{all:unset;cursor:pointer;display:flex;flex-direction:column;background:#1d1d21;outline:1px solid #2e2e35;transition:outline-color .2s,transform .2s}
+.mvt:hover{transform:translateY(-2px);outline-color:#55555f}
+.mvt.sel{outline:2px solid #f3f1f1}
+.mvt.on{outline:2px solid var(--v);box-shadow:0 0 22px rgba(153,51,204,.45)}
+.mvt.on.sel{outline-color:var(--vl)}
+.mvf{position:relative;display:block;aspect-ratio:16/9;overflow:hidden;background:repeating-conic-gradient(#26262b 0 25%,#202024 0 50%) 0 0/22px 22px}
+.mvf iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.mvt b{padding:10px 12px;font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:8px}
+.mvt.on b::after{content:"À l'antenne";margin-left:auto;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:var(--v);padding:3px 7px}
