@@ -335,7 +335,7 @@ P.alertes=()=>card('Stinger',`<div class="row">${F('Durée (secondes)','fx.sting
  card('Alertes',`<div class="row" style="max-width:300px">${F('Durée d\'affichage (secondes)','fx.alertDur','type="number" min="2" max="20" data-num')}</div>
   <span class="lbl">Alerte de test</span><div class="chips">${ALERTS.map(([k,l])=>B(l,'alert',`data-k="${k}"`,'sm')).join('')}</div>
   <span class="lbl mt">Alerte manuelle</span><div class="row"><label class="fld"><span class="lbl">Type</span><select id="alT">${opt('follow',ALERTS)}</select></label><label class="fld"><span class="lbl">Pseudo</span><input id="alN" placeholder="Pseudo du viewer"></label><label class="fld"><span class="lbl">Montant</span><input id="alA" placeholder="ex. 5 ou 10 €"></label></div>
-  <div class="btns">${B('Afficher l\'alerte','alertManual','','v')}</div><p class="hint" style="margin-top:12px">Les alertes Twitch automatiques ne sont pas encore branchées : utilisez l'alerte manuelle pour remercier un viewer à l'antenne.</p>`);
+  <div class="btns">${B('Afficher l\'alerte','alertManual','','v')}</div><p class="hint" style="margin-top:12px">Alertes Twitch automatiques : <b>${TW.chat==='connected'?'connectées':'non connectées'}</b>${TW.chat==='connected'?(TW.follows==='connected'?' (follows compris)':' (follows non connectés)'):''}. ${LK('Onglet Twitch','twitch')} Les dons ne passent pas par Twitch : utilise l'alerte manuelle.</p>`);
 P.infos=()=>card('Sponsors',`<div class="row"><label class="fld"><span class="lbl">Ajouter un logo</span><input type="file" accept="image/*" data-logo="sp"></label>${F('Rotation (secondes)','sponsors.interval','type="number" min="3" max="60" data-num')}</div>
   ${S.sponsors.items.map((s,i)=>`<div class="li sp"><span class="spl"><img src="${img(s.logo)}" alt=""></span><input data-b="sponsors.items.${i}.name" value="${esc(s.name)}" aria-label="Nom du sponsor">${X('sponsors.items',i)}</div>`).join('')||'<p class="hint">Aucun sponsor pour l\'instant.</p>'}`,SW('sponsors.visible','Visibles'))+
  card('Objectif',`<div class="row">${SEL('Compté automatiquement','goal.kind',[['subs','Subs (Twitch)'],['follows','Follows (Twitch)'],['bits','Bits (Twitch)'],['manuel','À la main']])}${F('Libellé','goal.label')}${F('Valeur actuelle','goal.cur','type="number" min="0" data-num')}${F('Objectif','goal.max','type="number" min="1" data-num')}</div><div class="btns">${B('−1','goal','data-d="-1"')}${B('+1','goal','data-d="1"','v')}${B('+5','goal','data-d="5"','v')}</div>`,SW('goal.visible','Visible'));
@@ -398,7 +398,7 @@ function render(){
   const y=$('main').scrollTop;
   $('main').innerHTML=`<div class="ph">${pg==='regie'?`<span class="chip phc ${OBS.ok?'on':''}"><i></i>${OBS.ok?'OBS connecté':'OBS non connecté'}</span>`:''}<div class="kick">${m.k}</div><h1>${m.t}</h1><p>${m.d}</p></div>`+P[pg]();
   $('main').scrollTop=y;
-  const mn=$('main');
+  const mn=$('main');mn.querySelectorAll('input[type=range]').forEach(r=>r.style.setProperty('--p',((r.value-(r.min||0))/((r.max||100)-(r.min||0))*100)+'%'));
   if(enterNext){enterNext=false;mn.querySelectorAll('.ckbar,.main>.card,.rg>.card,.cols>.card').forEach((c,i)=>c.style.setProperty('--i',i));
     mn.classList.remove('enter');void mn.offsetWidth;mn.classList.add('enter');clearTimeout(enterT);enterT=setTimeout(()=>mn.classList.remove('enter'),1400)}
   /* petit rebond sur les chiffres qui viennent de changer */
@@ -407,14 +407,15 @@ function render(){
   refresh();
 }
 let pvShown='',enterNext=true,enterT,prevVals={};
-function refresh(){
+let ready=false;
+function refresh(){if(!ready)return;
   const ub=$('updBtn');if(ub){ub.hidden=!(UPD.state==='ready'||UPD.state==='downloading');ub.textContent=UPD.state==='ready'?`Mise à jour ${UPD.next} prête · installer`:`Mise à jour ${UPD.percent} %`;ub.disabled=UPD.state!=='ready'}
   const ut=$('updTxt');if(ut)ut.textContent=updText();
   const chip=$('obsChip');chip.classList.toggle('on',OBS.ok);chip.querySelector('span').textContent=OBS.ok?(OBS.live?'OBS connecté · en direct':'OBS connecté'):'OBS non connecté';
   const r=pvRoute||(PAGES[S.ui.page]||PAGES.regie).r,u=url(r);
   $('pvSel').innerHTML=opt(r,LINKS.map(([k,n])=>[k,n]));
   $('pvUrl').textContent=u;
-  if(pvShown!==u){pvShown=u;$('pvFrame').src=u+'?apercu'}
+  if(pvShown!==u){pvShown=u;const old=$('pvFrame'),f=document.createElement('iframe');f.id='pvFrame';f.title='Aperçu overlay';f.src=u+'?apercu';old.replaceWith(f)}
   const on=v=>v?'<b class="on">Affiché</b>':'<b>Masqué</b>';
   $('pvState').innerHTML=`<div><span>Scène à l'antenne</span><b class="on">${sceneName(S.program)}</b></div>${OBS.ok?`<div><span>Scène OBS</span><b>${esc(OBS.cur)}</b></div>`:''}<div><span>Scoreboard</span>${on(S.layers.score)}</div><div><span>Bandeau</span>${on(S.layers.lower)}</div><div><span>Ticker</span>${on(S.layers.ticker)}</div><div><span>Casters</span>${on(S.layers.casters)}</div>`+
    (S.match.game==='fortnite'?'':`<div><span>Score</span><b>${esc(S.match.teams[0].tag)} ${S.match.teams[0].score} – ${S.match.teams[1].score} ${esc(S.match.teams[1].tag)}</b></div>`);
@@ -498,6 +499,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
 document.addEventListener('focusin',e=>{if(e.target.matches('[data-b]'))snap()});
 function bindVal(el){let v=el.type==='checkbox'?el.checked:el.value;if(el.dataset.num!==undefined)v=v===''?'':Number(v);setP(S,el.dataset.b,v);push()}
 document.addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-b]')||el.dataset.rb!==undefined||el.tagName==='SELECT')return;bindVal(el);refresh();
+  if(el.type==='range')el.style.setProperty('--p',el.value+'%');
   if(el.dataset.vl){const o=$(el.dataset.vl);if(o)o.textContent=el.value+(el.dataset.vl==='mVol'?'':' %')}
   if(el.dataset.tw!==undefined){clearTimeout(twCfgT);twCfgT=setTimeout(()=>twConfigure(),900)}});
 document.addEventListener('change',e=>{const el=e.target;
@@ -561,7 +563,7 @@ api.onTwToken(t=>{TW.token=t||'';twFollows().then(()=>{if(S.ui.page==='twitch')r
 api.onUpd(u=>{const was=UPD.state;UPD=u;(was!==u.state&&S.ui.page==='reglages')?render():refresh()});
 api.updGet().then(u=>{UPD=u||UPD;refresh()});
 api.get().then(r=>{
-  S=merge(DEF,r.state||{});PORT=r.port||3100;$('ver').textContent='v'+(r.version||'1.0.0');
+  S=merge(DEF,r.state||{});PORT=r.port||3100;ready=true;$('ver').textContent='v'+(r.version||'1.0.0');
   push();render();
   if(S.obs.auto)obsConnect();
   api.twGet().then(t=>{TW.token=t||'';twConfigure(true)});
