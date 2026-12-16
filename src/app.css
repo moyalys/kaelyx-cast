@@ -325,3 +325,27 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 .twin span{padding-left:10px;color:var(--mu);font-size:13px;white-space:nowrap}
 .twin input{border:0;background:transparent;padding-left:2px}
 .twin:focus-within{border-color:var(--v)}
+
+/* éditeur de mise en page (repris de la V1) */
+.pov-live{font-size:13px;font-weight:700;color:#fff}
+.pov-tools{margin-bottom:12px;align-items:flex-end}
+.pov-canvas{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;user-select:none;touch-action:none;border:1px solid #3a3a42;background-color:#1d1d21;
+ background-image:linear-gradient(rgba(201,204,209,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(201,204,209,.07) 1px,transparent 1px),linear-gradient(rgba(201,204,209,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(201,204,209,.16) 1px,transparent 1px);
+ background-size:6.25% 11.111%,6.25% 11.111%,50% 50%,50% 50%;background-position:-1px -1px}
+.pov-item{position:absolute;cursor:move;border:2px solid;outline:none}
+.pov-item span{position:absolute;left:6px;top:4px;right:6px;font:700 12px/1.2 Inter,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000;pointer-events:none}
+.pov-item.k-pov{background:rgba(153,51,204,.28);border-color:var(--v)}
+.pov-item.k-plate{background:rgba(201,204,209,.22);border-color:#c9ccd1}
+.pov-item.k-cam{background:rgba(86,28,115,.45);border-color:#b26be0;border-style:dashed}
+.pov-item.k-logo{background:rgba(243,241,241,.12);border-color:#fff;border-style:dotted}
+.pov-item:hover{filter:brightness(1.25)}
+.pov-item.sel,.pov-item:focus-visible{box-shadow:0 0 0 2px #fff,0 0 18px rgba(153,51,204,.8);z-index:50}
+.pov-item .h{position:absolute;width:14px;height:14px;background:#fff;border:2px solid var(--v);display:none}
+.pov-item.sel .h{display:block}
+.pov-item .h.nw{left:-8px;top:-8px;cursor:nwse-resize}.pov-item .h.se{right:-8px;bottom:-8px;cursor:nwse-resize}
+.pov-item .h.ne{right:-8px;top:-8px;cursor:nesw-resize}.pov-item .h.sw{left:-8px;bottom:-8px;cursor:nesw-resize}
+.pov-props{margin-top:14px;padding-top:14px;border-top:1px solid #303037}
+.empty{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:10px;padding:22px;border:1px dashed #4a4a53;background:rgba(153,51,204,.06)}
+.empty b{font:italic 800 24px var(--f);text-transform:uppercase}.empty span{color:var(--mu);margin-bottom:8px}
+.btn small{font-size:11px;opacity:.8;margin-left:4px;text-transform:none;letter-spacing:0}
+.btn[disabled]{opacity:.4;pointer-events:none}

@@ -17,8 +17,8 @@ const DEF={
   ticker:{speed:110,items:['Bienvenue sur la WebTV Kaelyx Esport','Suivez-nous sur Twitch : kaelyx_esport','Rejoignez notre Discord : discord.gg/jqdKguhnqK']},
   cd:{starting:{t:0,label:'Le live commence dans'},pause:{t:0,label:'On revient dans'},ending:{t:0,label:'Fin du stream dans'}},
   org:'KAELYX ESPORT',
-  players:[{name:'Yayaz',role:'Joueur',twitch:''},{name:'Cherot',role:'Joueur',twitch:''},{name:'Haku',role:'Joueur',twitch:''}],
-  pov:{visible:true,layout:'solo',main:0,audio:'main',qMain:'chunked',qSmall:'480p30',preload:true},
+  players:[{id:'p1',name:'Yayaz',role:'Joueur',twitch:''},{id:'p2',name:'Cherot',role:'Joueur',twitch:''},{id:'p3',name:'Haku',role:'Joueur',twitch:''}],
+  pov:{visible:true,layout:'duo',main:0,slots:[],layouts:[],transition:'logo',stingLen:'court',audio:'main',qMain:'chunked',qSmall:'480p30',preload:true},
   fx:{stinger:0,logo:0,stingerDur:1.6,logoDur:1.6,alertDur:6,alert:null,stingerObs:''},
   sponsors:{visible:false,interval:8,items:[]},
   goal:{visible:false,label:'Objectif subs',cur:0,max:50,kind:'subs'},
@@ -83,6 +83,121 @@ function obsConnect(){
 }
 function obsClose(silent){if(OBS.ws){OBS.ws.onclose=null;try{OBS.ws.close()}catch(e){}}OBS.ws=null;OBS.ok=false;if(!silent)render()}
 function obsScene(name){if(!name)return;obsReq('SetCurrentProgramScene',{sceneName:name}).then(()=>{OBS.cur=name;refresh()}).catch(()=>toast('Scène OBS introuvable : '+name))}
+
+/* ---------- POV : mises en page et éditeur (repris du Streampack Kaelyx V1) ---------- */
+const uid=p=>p+Math.random().toString(36).slice(2,8);
+const itm=(kind,slot,x,y,w,h)=>({id:uid('i'),kind,slot,x,y,w,h});
+const POV_PRESETS=()=>[
+  {id:'solo',name:'Solo',bg:true,items:[itm('pov',0,0,0,1920,1080),itm('plate',0,48,960,620,72),itm('logo',0,1792,32,96,96)]},
+  {id:'duo',name:'Duo (grande + petite)',bg:true,items:[itm('pov',0,0,0,1920,1080),itm('pov',1,1392,48,480,270),itm('plate',1,1392,318,480,48),itm('plate',0,48,960,620,72),itm('logo',0,48,48,96,96)]},
+  {id:'cote',name:'Côte à côte',bg:true,items:[itm('pov',0,0,270,960,540),itm('pov',1,960,270,960,540),itm('plate',0,24,834,560,64),itm('plate',1,1336,834,560,64),itm('logo',0,912,120,96,96)]},
+  {id:'quatuor',name:'Quatuor (2 × 2)',bg:true,items:[itm('pov',0,0,0,960,540),itm('pov',1,960,0,960,540),itm('pov',2,0,540,960,540),itm('pov',3,960,540,960,540),
+    itm('plate',0,16,468,460,56),itm('plate',1,976,468,460,56),itm('plate',2,16,1008,460,56),itm('plate',3,976,1008,460,56),itm('logo',0,912,492,96,96)]}];
+const POV_KINDS={pov:'POV',plate:'Plaque',cam:'Cam',logo:'Logo'};
+const POV_NEW={pov:[480,270],plate:[480,56],cam:[400,225],logo:[96,96]};
+let povEdit=null,povSel=null,povDrag=null,povSaveT=null;
+const pLs=()=>S.pov.layouts;
+const povLi=()=>Math.max(0,pLs().findIndex(l=>l.id===povEdit));
+const povL=()=>pLs()[povLi()];
+const povLive=()=>pLs().find(l=>l.id===S.pov.layout)||pLs()[0];
+const povSlotCount=l=>Math.max(1,...((l&&l.items)||[]).filter(i=>i.kind==='pov').map(i=>i.slot+1));
+const pById=id=>S.players.find(p=>p.id===id);
+const povPlayer=slot=>pById(S.pov.slots[slot]);
+function povLabel(i){if(i.kind==='cam'||i.kind==='logo')return POV_KINDS[i.kind];const p=povPlayer(i.slot);return`${POV_KINDS[i.kind]} ${i.slot+1}${p?' · '+p.name:''}`}
+const pct=(v,t)=>(v/t*100)+'%';
+const povBoxS=i=>`left:${pct(i.x,1920)};top:${pct(i.y,1080)};width:${pct(i.w,1920)};height:${pct(i.h,1080)}`;
+const povSaveSoon=()=>{clearTimeout(povSaveT);povSaveT=setTimeout(push,120)};
+/* remet l'état des POV d'aplomb (joueurs identifiés, emplacements, mise en page en direct) */
+function povNormalize(){
+  S.players.forEach(p=>{if(!p.id)p.id=uid('p')});
+  if(!Array.isArray(S.pov.layouts)||!S.pov.layouts.length)S.pov.layouts=POV_PRESETS();
+  S.pov.layouts.forEach(l=>{l.items=(l.items||[]).filter(Boolean);l.items.forEach(i=>{if(!i.id)i.id=uid('i')})});
+  if(!S.pov.layouts.some(l=>l.id===S.pov.layout))S.pov.layout=S.pov.layouts[0].id;
+  let s=(S.pov.slots||[]).map(x=>String(x??'')).filter((x,i,a)=>!x||pById(x));
+  if(!s.filter(Boolean).length){const m=S.players[Number(S.pov.main)||0];s=[...(m?[m.id]:[]),...S.players.filter(p=>p!==m).map(p=>p.id)]}
+  S.pov.slots=s.slice(0,8);
+}
+function povSync(){const L=povL(),c=$('povCanvas');if(!c||!L)return;
+  c.querySelectorAll('.pov-item').forEach(el=>{const i=L.items[+el.dataset.j];if(!i)return;el.setAttribute('style',povBoxS(i));el.querySelector('span').textContent=povLabel(i)})}
+function povSyncProps(){const L=povL(),sel=L.items.find(i=>i.id===povSel);if(!sel)return;
+  const j=L.items.indexOf(sel),base=`pov.layouts.${povLi()}.items.${j}.`;
+  for(const k of['x','y','w','h']){const el=document.querySelector(`[data-b="${base+k}"]`);if(el&&el!==document.activeElement)el.value=sel[k]}}
+const SNAP=14;
+function povSnapTargets(items){const xs=[0,960,1920],ys=[0,540,1080];for(const i of items){xs.push(i.x,i.x+i.w/2,i.x+i.w);ys.push(i.y,i.y+i.h/2,i.y+i.h)}return{xs,ys}}
+function povSnap(edges,targets){let best=null;for(const e of edges)for(const t of targets){const d=t-e;if(Math.abs(d)<=SNAP&&(best===null||Math.abs(d)<Math.abs(best)))best=d}return best||0}
+document.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('.pov-item');if(!el||e.button!==0)return;
+  const L=povL(),i=L.items[+el.dataset.j];if(!i)return;
+  e.preventDefault();snap();
+  const canvas=$('povCanvas'),mode=e.target.dataset.h||'move';
+  const touch=(a,b)=>a.x<=b.x+b.w+4&&b.x<=a.x+a.w+4&&a.y<=b.y+b.h+4&&b.y<=a.y+a.h+4;
+  const followers=mode==='move'&&i.kind==='pov'&&!(i.w>=1920&&i.h>=1080)?L.items.filter(o=>o!==i&&o.kind==='plate'&&o.slot===i.slot&&touch(o,i)).map(o=>({o,x:o.x,y:o.y})):[];
+  const skip=new Set([i,...followers.map(f=>f.o)]);
+  povDrag={el,i,mode,sx:e.clientX,sy:e.clientY,k:canvas.clientWidth/1920,start:{...i},moved:false,followers,targets:povSnapTargets(L.items.filter(o=>!skip.has(o)))};
+  try{el.setPointerCapture(e.pointerId)}catch(x){}
+  if(povSel!==i.id){povSel=i.id;document.querySelectorAll('.pov-item.sel').forEach(n=>n.classList.remove('sel'));el.classList.add('sel')}
+  el.focus({preventScroll:true});
+});
+document.addEventListener('pointermove',e=>{
+  const d=povDrag;if(!d)return;
+  const dx=(e.clientX-d.sx)/d.k,dy=(e.clientY-d.sy)/d.k;
+  if(!d.moved&&Math.abs(dx)+Math.abs(dy)<3)return;
+  d.moved=true;const s=d.start,i=d.i,free=e.altKey,{xs,ys}=d.targets;
+  if(d.mode==='move'){let x=s.x+dx,y=s.y+dy;
+    if(!free){x+=povSnap([x,x+s.w/2,x+s.w],xs);y+=povSnap([y,y+s.h/2,y+s.h],ys)}
+    i.x=Math.round(x);i.y=Math.round(y);for(const f of d.followers){f.o.x=f.x+i.x-s.x;f.o.y=f.y+i.y-s.y}}
+  else{const west=d.mode.includes('w'),north=d.mode.includes('n');let x1=s.x,y1=s.y,x2=s.x+s.w,y2=s.y+s.h;
+    if(west)x1+=dx;else x2+=dx;if(north)y1+=dy;else y2+=dy;
+    if(!free){if(west)x1+=povSnap([x1],xs);else x2+=povSnap([x2],xs);if(north)y1+=povSnap([y1],ys);else y2+=povSnap([y2],ys)}
+    let w=Math.max(16,x2-x1),h=Math.max(16,y2-y1);
+    if(i.kind!=='plate'&&!e.shiftKey){const r=s.w/s.h;if(Math.abs(dx)>=Math.abs(dy))h=w/r;else w=h*r}
+    i.w=Math.round(w);i.h=Math.round(h);i.x=Math.round(west?s.x+s.w-w:s.x);i.y=Math.round(north?s.y+s.h-h:s.y)}
+  povSync();povSyncProps();povSaveSoon();
+});
+document.addEventListener('pointerup',()=>{const d=povDrag;if(!d)return;povDrag=null;if(d.moved)push();else U.pop();render();
+  const n=document.querySelector(`.pov-item[data-id="${CSS.escape(d.i.id)}"]`);if(n)n.focus({preventScroll:true})});
+document.addEventListener('keydown',e=>{
+  const el=e.target.closest&&e.target.closest('.pov-item');if(!el)return;
+  const L=povL(),i=L.items[+el.dataset.j];if(!i)return;
+  const step=e.shiftKey?10:1,mv={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[e.key];
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  e.stopImmediatePropagation();
+  if(mv){e.preventDefault();snap();i.x+=mv[0];i.y+=mv[1];povSel=i.id;povSync();povSyncProps();povSaveSoon();return}
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();ACT.povRm();return}
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();povSel=i.id;render();const n=document.querySelector(`.pov-item[data-id="${CSS.escape(i.id)}"]`);if(n)n.focus()}
+},true);
+document.addEventListener('change',e=>{if(!e.target.matches('[data-pov-edit]'))return;povEdit=e.target.value;povSel=null;render()});
+function povEditor(){
+  if(!pLs().some(l=>l.id===povEdit))povEdit=S.pov.layout;
+  const L=povL(),li=povLi(),isLive=L.id===S.pov.layout,sel=L.items.find(i=>i.id===povSel),sj=sel?L.items.indexOf(sel):-1;
+  return card('Éditeur de mise en page',`
+   <div class="row pov-tools"><label class="fld"><span class="lbl">Mise en page</span><select data-pov-edit>${pLs().map(l=>`<option value="${esc(l.id)}" ${l.id===L.id?'selected':''}>${esc(l.name)}${l.id===S.pov.layout?' (direct)':''}</option>`).join('')}</select></label>
+    ${F('Nom',`pov.layouts.${li}.name`,'data-rb')}</div>
+   <div class="btns pov-tools">${SW(`pov.layouts.${li}.bg`,'Fond animé')}${B('Nouvelle','povNew','','o')}${B('Dupliquer','povDup','','o')}${B('Supprimer','povDel',pLs().length<2?'disabled':'','o')}</div>
+   <div class="btns pov-tools"><span class="lbl" style="margin:0;align-self:center">Ajouter :</span>${Object.entries(POV_KINDS).map(([k,n])=>B('+ '+n,'povAdd',`data-kind="${k}"`,'v2 sm')).join('')}</div>
+   <div class="pov-canvas" id="povCanvas" aria-label="Mise en page ${esc(L.name)} (1920 × 1080)">
+    ${L.items.map((i,j)=>`<div class="pov-item k-${i.kind} ${i.id===povSel?'sel':''}" data-j="${j}" data-id="${esc(i.id)}" tabindex="0" style="${povBoxS(i)}" aria-label="${esc(povLabel(i))}"><span>${esc(povLabel(i))}</span>${['nw','ne','sw','se'].map(c=>`<i class="h ${c}" data-h="${c}"></i>`).join('')}</div>`).join('')}
+   </div>
+   <p class="hint" style="margin-top:12px">Glisse pour déplacer, tire un coin pour redimensionner. Aimantation aux bords, au centre et aux autres éléments (<kbd>Alt</kbd> : sans aimant). Les POV, cams et logos gardent leurs proportions (<kbd>Maj</kbd> : libre). Flèches : 1 px (<kbd>Maj</kbd> : 10 px), <kbd>Suppr</kbd> : retirer.</p>
+   ${sel?`<div class="pov-props"><div class="row">
+     ${SEL('Type',`pov.layouts.${li}.items.${sj}.kind`,Object.entries(POV_KINDS),'data-rb')}
+     ${sel.kind==='pov'||sel.kind==='plate'?SEL('Emplacement',`pov.layouts.${li}.items.${sj}.slot`,Array.from({length:8},(_,s)=>[s,`POV ${s+1}${s?'':' (principale)'}`]),'data-rb data-num'):''}
+     ${['x','y','w','h'].map(k=>F({x:'X',y:'Y',w:'Largeur',h:'Hauteur'}[k],`pov.layouts.${li}.items.${sj}.${k}`,`type="number" data-num ${k==='w'||k==='h'?'min="16"':''}`)).join('')}
+    </div><div class="btns">${B('Premier plan','povZ','data-d="1"','o')}${B('Arrière-plan','povZ','data-d="-1"','o')}${B('Plein écran','povFit','data-f="full"','o')}${B('Centrer','povFit','data-f="center"','o')}${B('Retirer','povRm','','d')}</div></div>`
+   :'<p class="hint">Clique sur un élément pour régler sa position au pixel près.</p>'}`,
+   (isLive?'<span class="pov-live">● En direct : les changements sont visibles tout de suite</span>':B('Mettre en direct','povLayout',`data-k="${esc(L.id)}"`,'v sm'))+B('Réinitialiser','povReset','id="povRst"','o sm'));
+}
+const POV_ACT={
+  povNew:()=>{snap();const id=uid('l');pLs().push({id,name:'Nouvelle mise en page',bg:true,items:[itm('pov',0,0,0,1920,1080)]});povEdit=id;povSel=null;push();render()},
+  povDup:()=>{snap();const L=povL(),id=uid('l');pLs().push({id,name:L.name+' (copie)',bg:L.bg,items:L.items.map(i=>({...i,id:uid('i')}))});povEdit=id;povSel=null;push();render()},
+  povDel:()=>{const L=povL();if(pLs().length<2)return;snap();S.pov.layouts=pLs().filter(l=>l!==L);if(S.pov.layout===L.id)S.pov.layout=S.pov.layouts[0].id;povEdit=S.pov.layout;povSel=null;push();render();toast(`« ${L.name} » supprimée · Ctrl+Z pour annuler`)},
+  povAdd:d=>{snap();const L=povL(),[w,h]=POV_NEW[d.kind];const slot=d.kind==='pov'?povSlotCount(L)-(L.items.some(i=>i.kind==='pov')?0:1):0;
+    const i={id:uid('i'),kind:d.kind,slot:Math.min(slot,7),x:Math.round((1920-w)/2),y:Math.round((1080-h)/2),w,h};L.items.push(i);povSel=i.id;push();render()},
+  povRm:()=>{const L=povL(),at=L.items.findIndex(i=>i.id===povSel);if(at<0)return;snap();const[g]=L.items.splice(at,1);povSel=null;push();render();toast(`${POV_KINDS[g.kind]} retiré · Ctrl+Z pour annuler`)},
+  povZ:d=>{const L=povL(),at=L.items.findIndex(i=>i.id===povSel);if(at<0)return;snap();const[i]=L.items.splice(at,1);if(+d.d>0)L.items.push(i);else L.items.unshift(i);push();render()},
+  povFit:d=>{const i=povL().items.find(x=>x.id===povSel);if(!i)return;snap();if(d.f==='full')Object.assign(i,{x:0,y:0,w:1920,h:1080});else Object.assign(i,{x:Math.round((1920-i.w)/2),y:Math.round((1080-i.h)/2)});push();render()},
+  povReset:()=>{const b=$('povRst');if(Date.now()-(b._t||0)>4000){b._t=Date.now();b.textContent='Confirmer';return}snap();S.pov.layouts=POV_PRESETS();S.pov.layout='duo';povEdit='duo';povSel=null;push();render();toast('Mises en page d\'origine remises · Ctrl+Z pour annuler')}
+};
 
 /* ---------- Twitch ----------
    Chat public (sans compte) : sub, resub, subs offerts, bits, raid.
@@ -248,7 +363,6 @@ const opt=(cur,list)=>list.map(([v,l])=>`<option value="${esc(v)}"${String(cur)=
 const SEL=(l,p,list,o='')=>`<label class="fld"><span class="lbl">${l}</span><select data-b="${p}" ${o}>${opt(getP(S,p),list)}</select></label>`;
 const SW=(p,l)=>`<button class="sw ${getP(S,p)?'on':''}" data-act="toggle" data-p="${p}"><i></i>${l}</button>`;
 const LK=(l,p)=>`<button class="lk" data-act="go" data-p="${p}">${l} →</button>`;
-const LAYOUTS=[['solo','Solo'],['cote','Côte à côte'],['quatuor','Quatuor (2 × 2)'],['duo','Duo POV']];
 const ALERTS=[['follow','Follow'],['sub','Sub'],['gift','Gift sub'],['bits','Bits'],['raid','Raid'],['don','Don']];
 const X=(p,i)=>`<button class="x" data-act="del" data-p="${p}" data-i="${i}" aria-label="Supprimer">✕</button>`;
 
@@ -269,8 +383,8 @@ function miniScore(){
   if(S.match.game==='fortnite')return`<div class="ms">${fnRank().slice(0,3).map((t,n)=>`<div><i>${n+1}</i><span>${esc(t.name)}</span><b>${t.pts} pts</b></div>`).join('')}</div>`;
   return`<div class="ms">${S.match.teams.map((t,i)=>`<div style="--c:${col(t.color)}"><i class="sq"></i><span>${esc(t.tag)}</span><span class="chips">${B('−','score',`data-i="${i}" data-d="-1" aria-label="Retirer un point"`,'xs')}<b>${t.score}</b>${B('+','score',`data-i="${i}" data-d="1" aria-label="Ajouter un point"`,'xs v')}</span></div>`).join('')}</div>`}
 const cdRows=()=>[['starting','Starting soon'],['pause','BRB / pause'],['ending','Fin de stream']].map(([k,l])=>`<div class="cdr"><div><b>${l}</b><span class="cd" data-k="${k}">--:--</span></div><div class="chips">${B('5 min','cdQuick',`data-k="${k}" data-m="5"`,'sm v2')}${B('10 min','cdQuick',`data-k="${k}" data-m="10"`,'sm v2')}${B('+1','cdAdd',`data-k="${k}"`,'sm')}${B('■','cdClear',`data-k="${k}" aria-label="Arrêter"`,'sm')}</div></div>`).join('');
-const povLayouts=()=>`<div class="chips">${LAYOUTS.map(([k,l])=>B(l,'povLayout',`data-k="${k}"`,'sm '+(S.pov.layout===k?'on':''))).join('')}</div>`;
-const povMains=()=>`<div class="chips">${S.players.map((p,i)=>B(esc(p.name),'povMain',`data-i="${i}"`,'sm '+(S.pov.main===i?'on':''))).join('')||'<span class="mu">Ajoutez des joueurs dans la page Joueurs</span>'}</div>`;
+const povLayouts=()=>`<div class="chips">${pLs().map(l=>B(esc(l.name),'povLayout',`data-k="${esc(l.id)}"`,'sm '+(S.pov.layout===l.id?'on':''))).join('')}</div>`;
+const povMains=()=>{const n=povSlotCount(povLive());return`<div class="chips">${S.players.map(p=>{const at=S.pov.slots.indexOf(p.id);return B(esc(p.name)+(at>0&&at<n?` <small>· POV ${at+1}</small>`:''),'povMain',`data-id="${esc(p.id)}"`,'sm '+(at===0?'on':''))}).join('')||'<span class="mu">Ajoutez des joueurs dans la page Joueurs</span>'}</div>`};
 P.regie=()=>{const left=S.check.items.filter(i=>!i.d).length;
  return`<button class="ckbar" data-act="go" data-p="checklist"><span>Check-list : ${left?`${left} point${left>1?'s':''} à vérifier avant le live`:'tout est prêt pour le live'}</span><span class="lk">Voir →</span></button>`+
  card('Transitions',`<div class="btns">${B(ico('bolt')+'Lancer le stinger<kbd>Ctrl Maj S</kbd>','stinger','','v xl')}${B('Animation logo (POV)<kbd>Ctrl Maj P</kbd>','logoAnim','','v2 xl')}</div>`,LK('Réglages','alertes'),'tr')+
@@ -317,10 +431,14 @@ P.conducteur=()=>card('En cours',rosNow()+`<div class="btns">${B(S.ros.idx<0?'D�
   card('Déroulé',`<p class="sample">Conducteur d'exemple, modifiable.</p>${S.ros.items.map((s,i)=>`<div class="li ros ${i===S.ros.idx?'cur':i<S.ros.idx?'done':''}"><span class="n">${i+1}</span><input data-b="ros.items.${i}.t" value="${esc(s.t)}" aria-label="Segment"><input type="number" min="0" data-num data-b="ros.items.${i}.d" value="${esc(s.d)}" aria-label="Durée en minutes">${X('ros.items',i)}</div>`).join('')}
   <div class="btns" style="margin-top:12px">${B('Ajouter un segment','add','data-p="ros.items"','o')}</div><p class="mu" id="rosTotal" style="margin:14px 0 0"></p>`);
 
-P.pov=()=>P.pov0()+P.pov2();
-P.pov0=()=>card('En direct',`<div class="btns" style="margin-bottom:18px">${SW('pov.visible','Afficher les POV')}</div>${povLayouts()}<span class="lbl mt">Mettre en grand (POV 1)</span>${povMains()}
-  <div class="btns mt">${B('Jouer l\'animation logo','logoAnim','','v2')}</div><p class="hint" style="margin-top:12px">Seule la POV principale a le son. Les autres POV sont muettes pour éviter les doublons audio.</p>`,LK('Joueurs','joueurs'))+
- card('Mises en page',`<p class="hint"><b>Solo</b> : la POV principale en plein écran. <b>Côte à côte</b> : deux POV de même taille. <b>Quatuor</b> : quatre POV en 2 × 2. <b>Duo POV</b> : la POV principale en grand, les autres en petit à droite.</p>`);
+P.pov=()=>P.pov0()+P.pov2()+povEditor();
+P.pov0=()=>{const n=povSlotCount(povLive()),opts=[['','— aucun —'],...S.players.map(p=>[p.id,p.name])];
+ return card('En direct',`${povLayouts()}<span class="lbl mt">Mettre en grand (POV 1)</span>${povMains()}
+  ${S.players.length?'':`<div class="empty"><b>Aucun joueur à mettre en grand</b><span>Les POV affichent les joueurs créés dans l'onglet Joueurs.</span>${B('Ajouter un joueur','go','data-p="joueurs"','v')}</div>`}
+  <div class="row mt">${Array.from({length:n},(_,s)=>SEL(s?`POV ${s+1} (petite)`:'POV 1 (principale)',`pov.slots.${s}`,opts,'data-rb')).join('')}
+   ${SEL('Transition entre mises en page','pov.transition',[['logo','Logo Kaelyx (broadcast)'],['sweep','Bande oblique'],['fade','Fondu'],['none','Aucune']],'data-rb')}
+   ${S.pov.transition==='logo'?SEL('Durée de la transition logo','pov.stingLen',[['normal','Normale (2,6 s)'],['court','Courte (2 s)'],['eclair','Éclair (1,6 s)']]):''}</div>
+  <div class="btns">${B('Jouer l\'animation logo','logoAnim','','v2')}<span class="hint" style="margin:0;align-self:center">Par exemple avant un replay ou un moment fort.</span></div>`,SW('pov.visible','Afficher les POV'))};
 P.pov2=()=>card('Son & image des POV',`<div class="row">${SEL('Qui on entend','pov.audio',[['main','POV principale seulement'],['all','Toutes les POV'],['none','Aucune (muettes)']])}
    ${SEL('Qualité de la POV principale','pov.qMain',[['chunked','Source (jusqu\'à 1080p60)'],['1080p60','1080p'],['720p60','720p 60 i/s'],['720p30','720p 30 i/s'],['auto','Automatique']])}
    ${SEL('Qualité des petites POV','pov.qSmall',[['480p30','480p (conseillé)'],['360p30','360p (plus léger)'],['720p30','720p'],['auto','Automatique']])}</div>
@@ -422,12 +540,14 @@ let pvShown='',enterNext=true,enterT,prevVals={};
 let ready=false;
 function refresh(){if(!ready)return;
   const ub=$('updBtn');if(ub){ub.hidden=!(UPD.state==='ready'||UPD.state==='downloading');ub.textContent=UPD.state==='ready'?`Mise à jour ${UPD.next} prête · installer`:`Mise à jour ${UPD.percent} %`;ub.disabled=UPD.state!=='ready'}
+  if(S.ui.page==='pov'&&!povDrag)povSync();
   const ut=$('updTxt');if(ut)ut.textContent=updText();
   const chip=$('obsChip');chip.classList.toggle('on',OBS.ok);chip.querySelector('span').textContent=OBS.ok?(OBS.live?'OBS connecté · en direct':'OBS connecté'):'OBS non connecté';
-  const r=pvRoute||(PAGES[S.ui.page]||PAGES.regie).r,u=url(r);
+  const r=pvRoute||(PAGES[S.ui.page]||PAGES.regie).r;let u=url(r);
+  if(r==='pov'&&S.ui.page==='pov'&&povEdit&&povEdit!==S.pov.layout)u+='?layout='+encodeURIComponent(povEdit);
   $('pvSel').innerHTML=opt(r,LINKS.map(([k,n])=>[k,n]));
   $('pvUrl').textContent=u;
-  if(pvShown!==u){pvShown=u;const old=$('pvFrame'),f=document.createElement('iframe');f.id='pvFrame';f.title='Aperçu overlay';f.src=u+'?apercu';old.replaceWith(f)}
+  if(pvShown!==u){pvShown=u;const old=$('pvFrame'),f=document.createElement('iframe');f.id='pvFrame';f.title='Aperçu overlay';f.src=u+(u.includes('?')?'&':'?')+'apercu';old.replaceWith(f)}
   const on=v=>v?'<b class="on">Affiché</b>':'<b>Masqué</b>';
   $('pvState').innerHTML=`<div><span>Scène à l'antenne</span><b class="on">${sceneName(S.program)}</b></div>${OBS.ok?`<div><span>Scène OBS</span><b>${esc(OBS.cur)}</b></div>`:''}<div><span>Scoreboard</span>${on(S.layers.score)}</div><div><span>Bandeau</span>${on(S.layers.lower)}</div><div><span>Ticker</span>${on(S.layers.ticker)}</div><div><span>Casters</span>${on(S.layers.casters)}</div>`+
    (S.match.game==='fortnite'?'':`<div><span>Score</span><b>${esc(S.match.teams[0].tag)} ${S.match.teams[0].score} – ${S.match.teams[1].score} ${esc(S.match.teams[1].tag)}</b></div>`);
@@ -463,14 +583,15 @@ const ACT={
   preset:d=>{const p=S.presets[d.i];showLower(p.title,p.sub)},
   casterLower:d=>{const c=S.casters[d.i];showLower(c.name,c.handle)},
   addPreset:()=>{commit(S=>S.presets.push({title:S.lower.title,sub:S.lower.sub}),true);toast('Preset enregistré')},
-  add:d=>commit(S=>getP(S,d.p).push({casters:{name:'Nouveau caster',handle:''},'ros.items':{t:'Nouveau segment',d:5},players:{name:'Nouveau joueur',role:'Joueur',twitch:''},'check.items':{t:'Nouveau point',d:false}}[d.p]||'Nouveau message'),true),
-  del:d=>commit(S=>{getP(S,d.p).splice(Number(d.i),1);if(d.p==='ros.items'&&S.ros.idx>=S.ros.items.length)S.ros.idx=-1},true),
+  add:d=>commit(S=>getP(S,d.p).push({casters:{name:'Nouveau caster',handle:''},'ros.items':{t:'Nouveau segment',d:5},players:{id:uid('p'),name:'Nouveau joueur',role:'Joueur',twitch:''},'check.items':{t:'Nouveau point',d:false}}[d.p]||'Nouveau message'),true),
+  del:d=>commit(S=>{const gone=getP(S,d.p).splice(Number(d.i),1)[0];if(d.p==='players'&&gone)S.pov.slots=S.pov.slots.map(x=>x===gone.id?'':x);if(d.p==='ros.items'&&S.ros.idx>=S.ros.items.length)S.ros.idx=-1},true),
   cdQuick:d=>commit(S=>S.cd[d.k].t=Date.now()+Number(d.m)*60000),
   cdAdd:d=>commit(S=>S.cd[d.k].t=Math.max(Date.now(),Number(S.cd[d.k].t)||Date.now())+60000),
   cdClear:d=>commit(S=>S.cd[d.k].t=0),
   gameNo:d=>commit(S=>S.match.gameNo=Math.max(1,S.match.gameNo+Number(d.d)),true),
-  povLayout:d=>commit(S=>S.pov.layout=d.k,true),
-  povMain:d=>commit(S=>S.pov.main=Number(d.i),true),
+  povLayout:d=>{povEdit=d.k;povSel=null;commit(S=>S.pov.layout=d.k,true);toast('Mise en page en direct : '+((povLive()||{}).name||''))},
+  povMain:d=>commit(S=>{const s=S.pov.slots,at=s.indexOf(d.id);if(at===0)return;if(at>0)[s[0],s[at]]=[s[at],s[0]];else{s.unshift(d.id);s.length=Math.min(s.length,8)}},true),
+  ...POV_ACT,
   playerLower:d=>{const p=S.players[d.i];showLower(p.name,[p.role,S.org].filter(Boolean).join(' · '))},
   stinger:()=>{commit(S=>S.fx.stinger=Date.now());const o=S.fx.stingerObs;if(OBS.ok&&o)setTimeout(()=>obsScene(o),(Number(S.fx.stingerDur)||1.6)*500)},
   logoAnim:()=>commit(S=>S.fx.logo=Date.now()),
@@ -494,9 +615,9 @@ const ACT={
   pvOpen:()=>api.open($('pvUrl').textContent),
   pvReload:()=>{pvShown='';refresh()},
   exportCfg:async()=>{if(await api.exportCfg())toast('Configuration exportée')},
-  importCfg:async()=>{const o=await api.importCfg();if(o==='bad')return toast('Fichier illisible');if(o){commit(()=>{S=merge(DEF,o)},true);toast('Configuration importée')}},
-  resetAll:()=>{const b=$('rstBtn');if(Date.now()-rstArm>4000){rstArm=Date.now();b.textContent='Cliquez encore pour confirmer';return}const ob=S.obs;commit(()=>{S=clone(DEF);S.obs=ob},true);toast('Studio réinitialisé · Ctrl+Z pour annuler')},
-  undo:()=>{if(!U.length)return toast('Rien à annuler');S=merge(DEF,JSON.parse(U.pop()));push();render();toast('Action annulée')},
+  importCfg:async()=>{const o=await api.importCfg();if(o==='bad')return toast('Fichier illisible');if(o){commit(()=>{S=merge(DEF,o);povNormalize()},true);toast('Configuration importée')}},
+  resetAll:()=>{const b=$('rstBtn');if(Date.now()-rstArm>4000){rstArm=Date.now();b.textContent='Cliquez encore pour confirmer';return}const ob=S.obs;commit(()=>{S=clone(DEF);S.obs=ob;povNormalize()},true);toast('Studio réinitialisé · Ctrl+Z pour annuler')},
+  undo:()=>{if(!U.length)return toast('Rien à annuler');S=merge(DEF,JSON.parse(U.pop()));povNormalize();push();render();toast('Action annulée')},
   palette:()=>openPal(),
   twConnect:async()=>{const id=String(S.twitch.clientId||'').trim();if(!id)return toast('Colle d\'abord le Client ID');if(!TW.channel)return toast('Écris d\'abord le nom de la chaîne');
     if(await api.twAuth(id))toast('Autorise KAELYX CAST STUDIO dans ton navigateur');else toast('Client ID invalide')},
@@ -533,8 +654,8 @@ function palAll(){return[
   ...S.match.teams.map((t,i)=>({l:'+1 point '+t.tag,g:'Score',f:()=>ACT.score({i,d:1})})),
   {l:'Lancer le stinger',g:'Transition',f:()=>ACT.stinger()},{l:'Animation logo (POV)',g:'Transition',f:()=>ACT.logoAnim()},
   ...ALERTS.map(([k,l])=>({l:'Alerte de test : '+l,g:'Alerte',f:()=>ACT.alert({k})})),
-  ...LAYOUTS.map(([k,l])=>({l:'POV : '+l,g:'POV',f:()=>ACT.povLayout({k})})),
-  ...S.players.map((p,i)=>({l:'POV en grand : '+p.name,g:'POV',f:()=>ACT.povMain({i})})),
+  ...pLs().map(l=>({l:'Mise en page : '+l.name,g:'POV',f:()=>ACT.povLayout({k:l.id})})),
+  ...S.players.map(p=>({l:'POV en grand : '+p.name,g:'POV',f:()=>ACT.povMain({id:p.id})})),
   ...S.players.map((p,i)=>({l:'Bandeau joueur : '+p.name,g:'Bandeau',f:()=>ACT.playerLower({i})})),
   ...[['starting','Starting soon'],['pause','Pause'],['ending','Fin de stream']].map(([k,l])=>({l:'Compte à rebours 10 min : '+l,g:'Chrono',f:()=>ACT.cdQuick({k,m:10})})),
   {l:'Segment suivant du conducteur',g:'Conducteur',f:()=>ACT.rosNext()},
@@ -577,7 +698,7 @@ api.onTwToken(t=>{TW.token=t||'';twFollows().then(()=>{if(S.ui.page==='twitch')r
 api.onUpd(u=>{const was=UPD.state;UPD=u;(was!==u.state&&S.ui.page==='reglages')?render():refresh()});
 api.updGet().then(u=>{UPD=u||UPD;refresh()});
 api.get().then(r=>{
-  S=merge(DEF,r.state||{});PORT=r.port||3100;ready=true;$('ver').textContent='v'+(r.version||'1.0.0');
+  S=merge(DEF,r.state||{});povNormalize();PORT=r.port||3100;ready=true;$('ver').textContent='v'+(r.version||'1.0.0');
   push();render();
   if(S.obs.auto)obsConnect();
   api.twGet().then(t=>{TW.token=t||'';twConfigure(true)});

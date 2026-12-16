@@ -77,12 +77,6 @@ function lGo(){const g=S.goal;if(!g||!g.visible)return'';const c=Number(g.cur)||
 let povBox=null;const povEls={};let twReady=null;
 const chan=c=>{c=String(c||'').trim().replace(/^@/,'').replace(/^https?:\/\/(www\.)?twitch\.tv\//i,'').split(/[/?#]/)[0];return/^[a-zA-Z0-9_]{2,25}$/.test(c)?c.toLowerCase():''};
 function loadTwitch(){if(twReady)return twReady;twReady=new Promise(res=>{const s=document.createElement('script');s.src='https://player.twitch.tv/js/embed/v1.js';s.onload=()=>res(!!(window.Twitch&&Twitch.Player));s.onerror=()=>{twReady=null;res(false)};document.head.appendChild(s)});return twReady}
-function povRects(l){
-  if(l==='solo')return[[0,0,1920,1080]];
-  if(l==='cote')return[[0,270,960,540],[960,270,960,540]];
-  if(l==='quatuor')return[[0,0,960,540],[960,0,960,540],[0,540,960,540],[960,540,960,540]];
-  return[[24,118,1476,830],...[0,1,2,3].map(i=>[1524,118+i*212,372,209])];
-}
 function povAudio(el){/* qui on entend + volume du joueur, sans recharger */
   const P=S.pov||{},p=el._p||{},who=P.audio||'main';
   const heard=!PREVIEW&&!el._park&&(who==='all'||(who==='main'&&el._main));
@@ -114,25 +108,56 @@ async function povMount(el,c){
 /* surveillance : relance automatique */
 setInterval(()=>{for(const k in povEls){const el=povEls[k],pl=el._pl;if(!pl||el._off)continue;
   try{if(pl.isPaused()||pl.getEnded())pl.play()}catch(e){}povQuality(el)}},5000);
+/* mises en page (éditeur repris du Streampack V1) : POV, plaques, cams, logos, fond animé, transitions */
+const QLAYOUT=new URLSearchParams(location.search).get('layout');
+const byId=id=>(S.players||[]).find(p=>p.id===id);
+let povBg=null,povDeco=null,shownId=null,trT=null;
+const STING={normal:2600,court:2000,eclair:1600};
+function povTarget(){const P=S.pov||{},ls=P.layouts||[];return ls.find(l=>l.id===(QLAYOUT||P.layout))||ls[0]}
+function povTransition(){const P=S.pov||{},t=P.transition||'logo';if(t==='none')return 0;
+  const fx=document.createElement('div');fx.className='ptr';fx.style.zIndex=20;
+  if(t==='logo'){const d=STING[P.stingLen]||2000;fx.innerHTML=`<div class="la" style="--d:${d}ms"><span class="fl"></span><div class="m">${LOGO()}</div></div>`;povBox.appendChild(fx);setTimeout(()=>fx.remove(),d+200);return d*.45}
+  if(t==='sweep'){fx.innerHTML='<div class="psw"><i></i><i></i></div>';povBox.appendChild(fx);setTimeout(()=>fx.remove(),1100);return 450}
+  povBox.classList.add('pfade');setTimeout(()=>povBox.classList.remove('pfade'),520);return 260}
+function plateHTML(i,p){const k=i.h/72,u=img(S.brand.logo)||'/img/logo.png',meta=[p.role||'Joueur',S.org].filter(Boolean).map(esc).join('<i></i>');
+  return`<div class="pp" style="left:${i.x}px;top:${i.y}px;width:${i.w}px;height:${i.h}px;z-index:4"><div class="plate ${i.h<56?'slim':''}" style="width:${i.w/k}px;transform:scale(${k})">
+   <div class="pl-logo"><img src="${u}" alt=""></div><div class="pl-main"><b class="pl-name">${esc(p.name)}</b><span class="pl-meta">${meta}</span></div><div class="pl-cap"><i></i><i></i><i></i></div></div></div>`}
 function paintPov(){
-  if(!povBox){povBox=document.createElement('div');povBox.className='povb';st.prepend(povBox)}
-  const P=S.pov||{},pl=S.players||[];povBox.style.display=P.visible===false?'none':'';
-  if(!pl.length){for(const k in povEls){povEls[k].remove();delete povEls[k]}return}
-  const main=Math.min(Math.max(0,Number(P.main)||0),pl.length-1),order=[main,...pl.map((_,i)=>i).filter(i=>i!==main)];
-  const R=povRects(P.layout||'solo'),used=new Set();
-  order.slice(0,R.length).forEach((pi,n)=>{const p=pl[pi];if(!p)return;const c=chan(p.twitch),key='p'+pi;used.add(key);
-    let el=povEls[key];if(!el){el=document.createElement('div');el.className='pvw';povEls[key]=el;povBox.appendChild(el)}
-    el._p=p;const wasMain=el._main,wasPark=el._park;el._main=n===0;el._park=false;el.classList.remove('park');
+  if(!povBox){povBox=document.createElement('div');povBox.className='povb';povBg=document.createElement('div');povBg.className='pbg';
+    povBg.innerHTML='<i class="b1"></i><i class="b2"></i><div class="gh"></div>';povDeco=document.createElement('div');povDeco.className='pdeco';
+    povBox.append(povBg,povDeco);st.prepend(povBox)}
+  const P=S.pov||{},tgt=povTarget();if(!tgt)return;
+  povBox.style.display=P.visible===false?'none':'';
+  if(shownId===null||QLAYOUT||!(P.layouts||[]).some(l=>l.id===shownId))shownId=tgt.id;
+  else if(tgt.id!==shownId&&!trT){const mid=povTransition();trT=setTimeout(()=>{trT=null;shownId=povTarget().id;paint()},mid)}
+  const L=(P.layouts||[]).find(l=>l.id===shownId)||tgt,items=L.items||[],slots=P.slots||[],used=new Set();
+  /* fond animé, percé sur les cadres Cam */
+  const bgOn=items.length>0&&L.bg!==false;povBg.classList.toggle('off',!bgOn);
+  if(bgOn){const holes=items.filter(i=>i.kind==='cam').map(i=>`<rect x="${i.x}" y="${i.y}" width="${i.w}" height="${i.h}" fill="black"/>`).join('');
+    const mask=holes?`url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080"><rect width="1920" height="1080" fill="white"/>${holes}</mask></defs><rect width="1920" height="1080" mask="url(#m)"/></svg>`)}")`:'';
+    if(povBg._m!==mask){povBg._m=mask;povBg.style.webkitMaskImage=povBg.style.maskImage=mask;povBg.style.webkitMaskSize=povBg.style.maskSize=mask?'1920px 1080px':''}
+    const word=esc(S.org||'KAELYX ESPORT'),gh=povBg.querySelector('.gh');if(gh._w!==word){gh._w=word;const half=Array.from({length:4},()=>`<span>${word}</span>`).join('');gh.innerHTML=half+half}}
+  /* POV : un lecteur par joueur, gardé quand il change de place (pas de rechargement) */
+  items.forEach((i,j)=>{if(i.kind!=='pov')return;const p=byId(slots[i.slot]);if(!p)return;const key='p'+p.id;if(used.has(key))return;used.add(key);
+    const c=chan(p.twitch);let el=povEls[key];if(!el){el=document.createElement('div');el.className='pvw';povEls[key]=el;povBox.insertBefore(el,povDeco)}
+    el._p=p;const wasMain=el._main,wasPark=el._park;el._main=i.slot===0;el._park=false;el.classList.remove('park');
     if(el._ch!==c){el._ch=c;if(c)povMount(el,c);else{el.innerHTML='<div class="pve">Chaîne Twitch non renseignée</div><span class="pvn"></span>';el._pl=null}}
-    el.querySelector('.pvn').textContent=p.name;
-    const[x,y,w,h]=R[n];Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});el.classList.toggle('main',n===0);
+    const full=i.w>=1920&&i.h>=1080;Object.assign(el.style,{left:i.x+'px',top:i.y+'px',width:i.w+'px',height:i.h+'px',zIndex:full?1:3});
+    el.classList.toggle('framed',!full);el.classList.toggle('main',el._main);
     povAudio(el);if(wasMain!==el._main||wasPark)setTimeout(()=>povQuality(el),300)});
-  /* préchargement : jusqu'à 6 joueurs au total restent chargés (160p, muets, invisibles) pour un passage en grand instantané */
-  if(P.preload!==false){let n=used.size;pl.forEach((p,pi)=>{const key='p'+pi,c=chan(p.twitch);if(used.has(key)||!c||n>=6)return;n++;used.add(key);
-    let el=povEls[key];if(!el){el=document.createElement('div');el.className='pvw';povEls[key]=el;povBox.appendChild(el)}
+  /* préchargement des autres joueurs (6 au total) */
+  if(P.preload!==false){let n=used.size;(S.players||[]).forEach(p=>{const key='p'+p.id,c=chan(p.twitch);if(used.has(key)||!c||n>=6)return;n++;used.add(key);
+    let el=povEls[key];if(!el){el=document.createElement('div');el.className='pvw';povEls[key]=el;povBox.insertBefore(el,povDeco)}
     el._p=p;el._main=false;if(el._ch!==c){el._ch=c;povMount(el,c)}
     if(!el._park){el._park=true;el.classList.add('park');el.classList.remove('main');povAudio(el);setTimeout(()=>povQuality(el),300)}})}
   for(const k in povEls)if(!used.has(k)){povEls[k].remove();delete povEls[k]}
+  /* habillage : plaques, logos, cadres cam */
+  const u=img(S.brand.logo)||'/img/logo.png';
+  const deco=items.map(i=>{const s=`left:${i.x}px;top:${i.y}px;width:${i.w}px;height:${i.h}px`;
+    if(i.kind==='plate'){const p=byId(slots[i.slot]);return p?plateHTML(i,p):''}
+    if(i.kind==='logo')return`<div class="plg" style="${s};z-index:5"><img src="${u}" alt=""></div>`;
+    if(i.kind==='cam')return`<div class="pcam" style="${s};z-index:3"></div>`;return''}).join('');
+  if(povDeco._h!==deco){povDeco._h=deco;povDeco.innerHTML=deco}
 }
 
 /* une URL = une source OBS */
