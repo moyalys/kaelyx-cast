@@ -67,7 +67,7 @@ function serve(req, res) {
   const sm = p.match(/^\/sons\/([a-z]+)(\.mp3)?$/);
   if (sm && SOUND_TYPES.includes(sm[1])) file = customSound(sm[1]) || path.join(OV, 'sons', sm[1] + '.mp3');
   else if (p === '/twitch-auth') file = path.join(OV, 'twitch-auth.html');
-  else if (p === '/' || ROUTES.includes(p.slice(1))) file = path.join(OV, 'overlay.html');
+  else if (p === '/' || ROUTES.includes(p.slice(1)) || /^\/p\/[\w-]+$/.test(p)) file = path.join(OV, 'overlay.html');
   else {
     const f = path.normalize(path.join(OV, p));
     if (f.startsWith(OV) && fs.existsSync(f) && fs.statSync(f).isFile()) file = f;

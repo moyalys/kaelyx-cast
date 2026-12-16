@@ -109,7 +109,7 @@ const povBoxS=i=>`left:${pct(i.x,1920)};top:${pct(i.y,1080)};width:${pct(i.w,192
 const povSaveSoon=()=>{clearTimeout(povSaveT);povSaveT=setTimeout(push,120)};
 /* remet l'état des POV d'aplomb (joueurs identifiés, emplacements, mise en page en direct) */
 function povNormalize(){
-  S.players.forEach(p=>{if(!p.id)p.id=uid('p')});
+  S.players.forEach(p=>{if(!p.id)p.id=uid('p');const d={role:'Joueur',game:'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};for(const k in d)if(p[k]===undefined)p[k]=d[k]});
   if(!Array.isArray(S.pov.layouts)||!S.pov.layouts.length)S.pov.layouts=POV_PRESETS();
   S.pov.layouts.forEach(l=>{l.items=(l.items||[]).filter(Boolean);l.items.forEach(i=>{if(!i.id)i.id=uid('i')})});
   if(!S.pov.layouts.some(l=>l.id===S.pov.layout))S.pov.layout=S.pov.layouts[0].id;
@@ -335,7 +335,7 @@ const PAGES={
  regie:{k:'Pendant le live',t:'Régie',d:'Toutes les actions du stream au même endroit. <kbd>Ctrl</kbd> + <kbd>K</kbd> pour en lancer une au clavier.',r:'tout'},
  pov:{k:'Joueurs en jeu',t:'POV',d:'Une seule source OBS : <b>/pov</b> (1920 × 1080). Cliquez un joueur pour le mettre en grand ; les autres passent sur les petites POV.',r:'pov'},
  alertes:{k:'En direct',t:'Alertes & stinger',d:'Transitions logo et alertes de la communauté (follow, sub, raid, don…).',r:'alertes'},
- joueurs:{k:'Habillage',t:'Joueurs',d:'Les joueurs utilisés pour les POV et les bandeaux. Renseignez leur chaîne Twitch pour afficher leur POV.',r:'pov'},
+ joueurs:{k:'Overlays joueurs',t:'Joueurs',d:'Un overlay par joueur : pseudo, photo, cam et réseaux. Sa chaîne Twitch sert aussi à sa POV.',r:()=>S.players[0]?'p/'+S.players[0].id:'pov'},
  infos:{k:'Habillage',t:'Infos & sponsors',d:'Logos des sponsors en rotation et barre d\'objectif du stream.',r:'sponsors'},
  twitch:{k:'Configuration',t:'Twitch',d:'Les alertes de votre chaîne arrivent toutes seules à l\'écran : follow, sub, subs offerts, bits et raid.',r:'alertes'},
  checklist:{k:'Configuration',t:'Check-list',d:'Les points à vérifier avant chaque live.',r:'tout'},
@@ -447,13 +447,26 @@ P.pov2=()=>card('Son & image des POV',`<div class="row">${SEL('Qui on entend','p
    <label class="vol"><input type="range" min="0" max="100" data-num data-b="players.${i}.vol" value="${v}" data-vl="pv-${i}" aria-label="Volume ${esc(p.name)}"><span id="pv-${i}">${v} %</span></label>
    <span class="mu" style="font-size:13px">${c?'twitch.tv/'+esc(c):'Twitch non renseigné'}</span><small>Le volume et la coupure s'appliquent sans recharger la vidéo</small></div>`}).join(''):'<p class="hint">Aucun joueur pour l\'instant.</p>'}
   <p class="hint" style="margin-top:12px"><b>Plafond garanti</b> : dans Streamlabs ou OBS, ajoute sur la source <b>/pov</b> le filtre audio <b>Limiteur</b> (seuil −6 dB par exemple). Aucun son des POV ne passera au-dessus, même sur un cri ou une explosion.</p>`,LK('Joueurs','joueurs'));
-P.joueurs=()=>card('Joueurs',`<div class="row" style="max-width:420px">${F('Nom de la structure (sous-titre des bandeaux)','org')}</div>
-  <p class="hint">La case <b>Twitch</b> sert aux POV : colle le lien de la chaîne (<b>twitch.tv/pseudo</b>) ou juste le pseudo. Le joueur streame normalement, sa POV s'affiche toute seule dans la source <b>/pov</b>.</p>
-  <div class="li pl lh"><span class="lbl">Pseudo</span><span class="lbl">Rôle</span><span class="lbl">Twitch</span><span></span><span></span></div>
-  ${S.players.map((p,i)=>{const c=twChan(p.twitch);return`<div class="li pl"><input data-b="players.${i}.name" value="${esc(p.name)}" aria-label="Pseudo"><input data-b="players.${i}.role" value="${esc(p.role)}" aria-label="Rôle">
-   <label class="twin"><span>twitch.tv/</span><input data-b="players.${i}.twitch" data-twp value="${esc(c||p.twitch)}" placeholder="pseudo de la chaîne" aria-label="Chaîne Twitch de ${esc(p.name)}"></label>
-   ${c?B('Ouvrir','open',`data-u="https://www.twitch.tv/${c}"`,'sm o'):'<span class="mu" style="font-size:12px">Pas de POV</span>'}${X('players',i)}</div>`}).join('')}
-  <div class="btns">${B('Ajouter un joueur','add','data-p="players"','o')}</div>`);
+const initials=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?';
+const thumb=p=>`<div class="thumb">${esc(initials(p.name))}${img(p.photo)?`<img src="${img(p.photo)}" alt="">`:''}</div>`;
+P.joueurs=()=>card('Nouveau joueur',`<form class="addp" data-form="add-player"><label class="fld"><span class="lbl">Pseudo</span><input name="pseudo" placeholder="Pseudo du joueur" required autocomplete="off"></label>
+  <label class="fld" style="flex:0 1 200px"><span class="lbl">Jeu</span><select name="game"><option>Fortnite</option><option>League of Legends</option><option value="">Autre</option></select></label>
+  <button class="btn v xl" type="submit">Créer l'overlay</button></form>
+  <div class="row" style="max-width:420px;margin:16px 0 0">${F('Nom de la structure (plaques et tag équipe)','org')}</div>`)+
+ (S.players.length?'':`<div class="empty"><b>Aucun joueur pour l'instant</b><span>Écris un pseudo ci-dessus puis clique sur « Créer l'overlay ». Il apparaîtra aussi dans les POV, le lower third et la régie.</span></div>`)+
+ S.players.map((p,i)=>{const c=twChan(p.twitch),route='p/'+p.id;return`<section class="card pcard ${pvRoute===route?'act':''}" data-drop-photo="${i}">
+  <header class="phd">${thumb(p)}<div class="grow"><h2>${esc(p.name)}</h2><code>${url(route)}</code></div>
+   <div class="cr">${B('Photo…','photoUp',`data-i="${i}" title="Ou glisse une image sur la carte"`,'sm')}${B('Aperçu','pvSet',`data-r="${route}"`,'sm o')}${B('Copier l\'URL','copy',`data-u="${url(route)}"`,'sm o')}${p.photo?B('Retirer la photo','photoDel',`data-i="${i}"`,'sm o'):''}
+   <button class="x" data-act="del" data-p="players" data-i="${i}" aria-label="Supprimer ${esc(p.name)}">✕</button></div></header>
+  <div class="row">${F('Pseudo affiché',`players.${i}.name`,'data-rb')}${F('Rôle',`players.${i}.role`,'placeholder="Joueur, Coach, Caster…"')}
+   ${SEL('Jeu',`players.${i}.game`,[['Fortnite','Fortnite'],['League of Legends','League of Legends'],['','Autre / aucun']])}
+   <label class="fld"><span class="lbl">Twitch</span><span class="twin"><span>twitch.tv/</span><input data-b="players.${i}.twitch" data-twp value="${esc(c||p.twitch)}" placeholder="pseudo_twitch" aria-label="Twitch de ${esc(p.name)}"></span></label>
+   ${F('X',`players.${i}.x`,'placeholder="@compte"')}
+   ${SEL('Position cam',`players.${i}.camPos`,[['bl','Bas gauche'],['br','Bas droite'],['tl','Haut gauche'],['tr','Haut droite']])}
+   ${SEL('Taille cam',`players.${i}.camSize`,[['s','Petite'],['m','Moyenne'],['l','Grande'],['xl','Très grande']])}</div>
+  <div class="btns" style="gap:22px">${SW(`players.${i}.camVisible`,'Cadre webcam')}${SW(`players.${i}.showTag`,'Tag équipe')}${SW(`players.${i}.showSocial`,'Réseau du joueur')}${SW(`players.${i}.showTicker`,'Ticker en bas')}
+   ${c?B('Ouvrir sa chaîne','open',`data-u="https://www.twitch.tv/${c}"`,'sm o'):''}</div>
+  ${p.showTicker&&!S.layers.ticker?'<p class="hint" style="margin-top:10px">Le ticker est éteint : active « Ticker visible » dans l\'onglet Ticker pour qu\'il apparaisse.</p>':''}</section>`}).join('');
 P.alertes=()=>card('Stinger',`<div class="row">${F('Durée (secondes)','fx.stingerDur','type="number" min="0.6" max="5" step="0.1" data-num')}${OBS.ok?SEL('Scène OBS à mi-transition','fx.stingerObs',[['','Aucune'],...OBS.scenes.map(n=>[n,n])]):F('Scène OBS à mi-transition','fx.stingerObs','placeholder="Nom de la scène OBS (optionnel)"')}</div>
   <p class="hint">Ajoutez la source <b>/stinger</b> tout en haut de vos scènes OBS. Si une scène OBS est choisie, OBS bascule au moment où le logo couvre l'écran.</p><div class="btns">${B(ico('bolt')+'Lancer le stinger','stinger','','v')}</div>`)+
  card('Animation logo (POV)',`<div class="row" style="max-width:300px">${F('Durée (secondes)','fx.logoDur','type="number" min="0.6" max="5" step="0.1" data-num')}</div><p class="hint">Joue l'animation du logo Kaelyx par-dessus les POV, par exemple avant un replay ou un moment fort.</p><div class="btns">${B('Jouer l\'animation logo','logoAnim','','v2')}</div>`)+
@@ -490,7 +503,7 @@ P.notes=()=>{const[a,b]=S.match.teams;return card('Préparation',`<div class="co
 P.identite=()=>card('Logo Kaelyx',`<p class="hint">Le logo officiel Kaelyx est utilisé par défaut. Ajoutez un fichier ici seulement pour le remplacer (PNG avec fond transparent).</p><div class="row" style="max-width:520px"><label class="fld"><span class="lbl">Fichier</span><input type="file" accept="image/*" data-logo="brand"></label></div>${S.brand.logo?`<div class="btns">${B('Retirer le logo','logoClear','data-i="brand"','o')}</div>`:''}`);
 
 P.liens=()=>card('Sources navigateur',`<p class="hint">Dans OBS : <b>Sources › + › Navigateur</b>, collez le lien, largeur <b>1920</b>, hauteur <b>1080</b>. L'application doit rester ouverte pendant le live.</p>
-  <table class="links"><tbody>${LINKS.map(([r,n,d])=>`<tr><td><b>${n}</b><div class="mu" style="font-size:12.5px">${d}</div></td><td><code>${url(r)}</code></td><td style="white-space:nowrap">${B('Copier','copy',`data-u="${url(r)}"`,'sm')} ${B('Aperçu','pvSet',`data-r="${r}"`,'sm o')}</td></tr>`).join('')}</tbody></table>`);
+  <table class="links"><tbody>${[...LINKS,...S.players.map(p=>['p/'+p.id,'Joueur · '+p.name,'Overlay du joueur : cam, plaque, tag équipe, réseau.'])].map(([r,n,d])=>`<tr><td><b>${n}</b><div class="mu" style="font-size:12.5px">${d}</div></td><td><code>${url(r)}</code></td><td style="white-space:nowrap">${B('Copier','copy',`data-u="${url(r)}"`,'sm')} ${B('Aperçu','pvSet',`data-r="${r}"`,'sm o')}</td></tr>`).join('')}</tbody></table>`);
 
 P.obs=()=>card('OBS WebSocket',`<p class="hint">Dans OBS : <b>Outils › Paramètres du serveur WebSocket</b>, cochez « Activer le serveur WebSocket », puis copiez le port et le mot de passe ici.</p>
   <div class="row">${F('Adresse','obs.host')}${F('Port','obs.port','type="number" data-num')}<label class="fld"><span class="lbl">Mot de passe</span><input type="password" data-b="obs.pass" value="${esc(S.obs.pass)}"></label></div>
@@ -543,9 +556,9 @@ function refresh(){if(!ready)return;
   if(S.ui.page==='pov'&&!povDrag)povSync();
   const ut=$('updTxt');if(ut)ut.textContent=updText();
   const chip=$('obsChip');chip.classList.toggle('on',OBS.ok);chip.querySelector('span').textContent=OBS.ok?(OBS.live?'OBS connecté · en direct':'OBS connecté'):'OBS non connecté';
-  const r=pvRoute||(PAGES[S.ui.page]||PAGES.regie).r;let u=url(r);
+  let r=pvRoute||(PAGES[S.ui.page]||PAGES.regie).r;if(typeof r==='function')r=r();let u=url(r);
   if(r==='pov'&&S.ui.page==='pov'&&povEdit&&povEdit!==S.pov.layout)u+='?layout='+encodeURIComponent(povEdit);
-  $('pvSel').innerHTML=opt(r,LINKS.map(([k,n])=>[k,n]));
+  $('pvSel').innerHTML=opt(r,[...LINKS.map(([k,n])=>[k,n]),...S.players.map(p=>['p/'+p.id,'Joueur · '+p.name])]);
   $('pvUrl').textContent=u;
   if(pvShown!==u){pvShown=u;const old=$('pvFrame'),f=document.createElement('iframe');f.id='pvFrame';f.title='Aperçu overlay';f.src=u+(u.includes('?')?'&':'?')+'apercu';old.replaceWith(f)}
   const on=v=>v?'<b class="on">Affiché</b>':'<b>Masqué</b>';
@@ -583,7 +596,7 @@ const ACT={
   preset:d=>{const p=S.presets[d.i];showLower(p.title,p.sub)},
   casterLower:d=>{const c=S.casters[d.i];showLower(c.name,c.handle)},
   addPreset:()=>{commit(S=>S.presets.push({title:S.lower.title,sub:S.lower.sub}),true);toast('Preset enregistré')},
-  add:d=>commit(S=>getP(S,d.p).push({casters:{name:'Nouveau caster',handle:''},'ros.items':{t:'Nouveau segment',d:5},players:{id:uid('p'),name:'Nouveau joueur',role:'Joueur',twitch:''},'check.items':{t:'Nouveau point',d:false}}[d.p]||'Nouveau message'),true),
+  add:d=>commit(S=>getP(S,d.p).push({casters:{name:'Nouveau caster',handle:''},'ros.items':{t:'Nouveau segment',d:5},players:{id:uid('p'),name:'Nouveau joueur',role:'Joueur',game:'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false},'check.items':{t:'Nouveau point',d:false}}[d.p]||'Nouveau message'),true),
   del:d=>commit(S=>{const gone=getP(S,d.p).splice(Number(d.i),1)[0];if(d.p==='players'&&gone)S.pov.slots=S.pov.slots.map(x=>x===gone.id?'':x);if(d.p==='ros.items'&&S.ros.idx>=S.ros.items.length)S.ros.idx=-1},true),
   cdQuick:d=>commit(S=>S.cd[d.k].t=Date.now()+Number(d.m)*60000),
   cdAdd:d=>commit(S=>S.cd[d.k].t=Math.max(Date.now(),Number(S.cd[d.k].t)||Date.now())+60000),
@@ -592,6 +605,8 @@ const ACT={
   povLayout:d=>{povEdit=d.k;povSel=null;commit(S=>S.pov.layout=d.k,true);toast('Mise en page en direct : '+((povLive()||{}).name||''))},
   povMain:d=>commit(S=>{const s=S.pov.slots,at=s.indexOf(d.id);if(at===0)return;if(at>0)[s[0],s[at]]=[s[at],s[0]];else{s.unshift(d.id);s.length=Math.min(s.length,8)}},true),
   ...POV_ACT,
+  photoUp:d=>{const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>f.files[0]&&setPhoto(+d.i,f.files[0]);f.click()},
+  photoDel:d=>commit(S=>S.players[d.i].photo='',true),
   playerLower:d=>{const p=S.players[d.i];showLower(p.name,[p.role,S.org].filter(Boolean).join(' · '))},
   stinger:()=>{commit(S=>S.fx.stinger=Date.now());const o=S.fx.stingerObs;if(OBS.ok&&o)setTimeout(()=>obsScene(o),(Number(S.fx.stingerDur)||1.6)*500)},
   logoAnim:()=>commit(S=>S.fx.logo=Date.now()),
@@ -644,6 +659,14 @@ document.addEventListener('change',e=>{const el=e.target;
   if(el.matches('[data-twp]')){const c=twChan(el.value);if(c!==el.value){snap();setP(S,el.dataset.b,c);push()}render();return}
   if(el.matches('[data-logo]')&&el.files[0]){const k=el.dataset.logo;const nm=el.files[0].name.replace(/\.[^.]+$/,'');readImg(el.files[0],k==='brand'||k==='sp'?600:300,u=>{commit(S=>{if(k==='brand')S.brand.logo=u;else if(k==='sp')S.sponsors.items.push({name:nm,logo:u});else S.match.teams[k].logo=u},true);toast('Logo ajouté')})}
 });
+function setPhoto(i,file){readImg(file,400,u=>{commit(S=>S.players[i].photo=u,true);toast('Photo ajoutée')})}
+document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form!=='add-player')return;e.preventDefault();
+  const pseudo=f.pseudo.value.trim();if(!pseudo)return;
+  commit(S=>{const p={id:uid('p'),name:pseudo,role:'Joueur',game:f.game.value,twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};S.players.push(p);if(!S.pov.slots.includes(p.id)){const k=S.pov.slots.indexOf('');if(k>=0)S.pov.slots[k]=p.id;else if(S.pov.slots.length<8)S.pov.slots.push(p.id)}},true);
+  toast(`Overlay de ${pseudo} créé`)});
+document.addEventListener('dragover',e=>{if(e.target.closest('[data-drop-photo]')){e.preventDefault();e.target.closest('[data-drop-photo]').classList.add('drop')}});
+document.addEventListener('dragleave',e=>{const c=e.target.closest('[data-drop-photo]');if(c)c.classList.remove('drop')});
+document.addEventListener('drop',e=>{const c=e.target.closest('[data-drop-photo]');if(!c)return;e.preventDefault();c.classList.remove('drop');const f=[...e.dataTransfer.files].find(x=>x.type.startsWith('image/'));if(f)setPhoto(+c.dataset.dropPhoto,f)});
 function readImg(file,max,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/png'))};im.onerror=()=>toast('Image illisible');im.src=r.result};r.readAsDataURL(file)}
 
 /* ---------- palette Ctrl K ---------- */

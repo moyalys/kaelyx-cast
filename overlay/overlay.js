@@ -100,14 +100,18 @@ async function povMount(el,c){
   const on=(ev,f)=>ev&&pl.addEventListener(ev,()=>{if(el._pl===pl)f()});
   on(P.READY,()=>{povAudio(el);try{pl.play()}catch(e){}});
   on(P.PLAYING,()=>{el._off=false;el._play=Date.now();povCard(el,'');povAudio(el);setTimeout(()=>povQuality(el),1500)});
-  on(P.OFFLINE,()=>{el._off=true;povCard(el,'Hors ligne · la POV revient dès le début du live')});
-  on(P.ONLINE,()=>{el._off=false;povCard(el,'');try{pl.play()}catch(e){}});
+  on(P.PAUSE,()=>{el._play=Date.now()});
+  on(P.OFFLINE,()=>{el._off=true;el._play=0;povCard(el,OFF_TXT)});
+  on(P.ONLINE,()=>{try{pl.play()}catch(e){}});
   on(P.ENDED,()=>{try{pl.play()}catch(e){}});
   on(P.PLAYBACK_BLOCKED,()=>{try{pl.setMuted(true);pl.play()}catch(e){}setTimeout(()=>povAudio(el),800)});
 }
-/* surveillance : relance automatique */
-setInterval(()=>{for(const k in povEls){const el=povEls[k],pl=el._pl;if(!pl||el._off)continue;
-  try{if(pl.isPaused()||pl.getEnded())pl.play()}catch(e){}povQuality(el)}},5000);
+/* surveillance : relance automatique, et carte « hors ligne » si le live ne démarre pas */
+const OFF_TXT='Hors ligne · la POV revient dès le début du live';
+setInterval(()=>{const now=Date.now();for(const k in povEls){const el=povEls[k],pl=el._pl;if(!el._ch)continue;
+  const playing=pl&&el._play&&(()=>{try{return!pl.isPaused()&&!pl.getEnded()}catch(e){return false}})();
+  if(!playing&&!el._off&&now-(el._play||el._t0)>6000){el._off=true;povCard(el,OFF_TXT)}
+  if(!pl)continue;try{if(pl.isPaused()||pl.getEnded())pl.play()}catch(e){}if(!el._off)povQuality(el)}},2000);
 /* mises en page (éditeur repris du Streampack V1) : POV, plaques, cams, logos, fond animé, transitions */
 const QLAYOUT=new URLSearchParams(location.search).get('layout');
 const byId=id=>(S.players||[]).find(p=>p.id===id);
@@ -127,9 +131,9 @@ function povTransition(){const P=S.pov||{},t=P.transition||'logo';if(t==='none')
   if(t==='logo')return playSting(P.stingDur);
   if(t==='sweep'){fx.innerHTML='<div class="psw"><i></i><i></i></div>';povBox.appendChild(fx);setTimeout(()=>fx.remove(),1100);return 450}
   povBox.classList.add('pfade');setTimeout(()=>povBox.classList.remove('pfade'),520);return 260}
-function plateHTML(i,p){const k=i.h/72,u=img(S.brand.logo)||'/img/logo.png',meta=[p.role||'Joueur',S.org].filter(Boolean).map(esc).join('<i></i>');
+function plateHTML(i,p){const k=i.h/72,u=img(p.photo)||img(S.brand.logo)||'/img/logo.png',meta=[p.role||'Joueur',S.org].filter(Boolean).map(esc).join('<i></i>');
   return`<div class="pp" style="left:${i.x}px;top:${i.y}px;width:${i.w}px;height:${i.h}px;z-index:4"><div class="plate ${i.h<56?'slim':''}" style="width:${i.w/k}px;transform:scale(${k})">
-   <div class="pl-logo"><img src="${u}" alt=""></div><div class="pl-main"><b class="pl-name">${esc(p.name)}</b><span class="pl-meta">${meta}</span></div><div class="pl-cap"><i></i><i></i><i></i></div></div></div>`}
+   <div class="pl-logo ${img(p.photo)?'ph':''}"><img src="${u}" alt=""></div><div class="pl-main"><b class="pl-name">${esc(p.name)}</b><span class="pl-meta">${meta}</span></div><div class="pl-cap"><i></i><i></i><i></i></div></div></div>`}
 function paintPov(){
   if(!povBox){povBox=document.createElement('div');povBox.className='povb';povBg=document.createElement('div');povBg.className='pbg off';
     povBg.innerHTML=` <canvas class="silk" data-silk></canvas> <div class="halo a"></div><div class="halo b"></div> <div class="grid-bg"></div> <canvas data-stars></canvas> <div class="ghost" data-ghost></div> <svg class="dial" viewBox="0 0 760 760" aria-hidden="true"> <circle cx="380" cy="380" r="374" stroke="rgba(201,204,209,.10)" stroke-width="1"/> <circle cx="380" cy="380" r="366" stroke="rgba(201,204,209,.16)" stroke-width="9" stroke-dasharray="1.5 16.5"/> <circle cx="380" cy="380" r="366" stroke="rgba(153,51,204,.55)" stroke-width="9" stroke-dasharray="1.5 113.5"/> <circle cx="380" cy="380" r="300" stroke="rgba(201,204,209,.08)" stroke-width="1" stroke-dasharray="4 10"/> </svg> <div class="mark" data-mark></div> <div class="band" style="left:1730px"></div><div class="band thin" style="left:1670px"></div><div class="band hair" style="left:1622px"></div> <div class="band l" style="left:20px;top:-500px"></div><div class="band thin l" style="left:220px;top:-500px"></div> <div class="vignette"></div>`;
@@ -183,6 +187,39 @@ function paintPov(){
   if(povDeco._h!==deco){povDeco._h=deco;povDeco.innerHTML=deco}
 }
 
+/* ---------- overlay joueur /p/<id> (repris du Streampack V1) ---------- */
+const SOCIAL_ICONS={x:'<path d="M4 4l16 16M20 4L4 20"/>',twitch:'<path d="M5 3h15v10l-4 4h-4l-3 3H7v-3H4V6zM11 8v4M15 8v4"/>'};
+const icon=(n,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SOCIAL_ICONS[n]||''}</svg>`;
+function kxFrame(w,h){const c=Math.round(Math.min(w,h)*.07),b=3,L=Math.round(Math.min(w,h)*.16),o=b/2,id='kxg'+w+'x'+h;
+  const poly=`${c},${o} ${w-o},${o} ${w-o},${h-c} ${w-c},${h-o} ${o},${h-o} ${o},${c}`;
+  const dur=Math.max(4,Math.min(16,2*(w+h)/260)).toFixed(2),delay=(-((w*7+h*13)%Number(dur))).toFixed(2);
+  return`<svg class="kx-frame" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="position:absolute;left:0;top:0;overflow:visible" aria-hidden="true">
+   <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9933CC"/><stop offset="1" stop-color="#561C73"/></linearGradient></defs>
+   <polygon points="${poly}" fill="none" stroke="#2A2B2C" stroke-opacity=".6" stroke-width="${b+6}"/><polygon points="${poly}" fill="none" stroke="url(#${id})" stroke-width="${b}"/>
+   <g class="kx-neon-run" style="--nd:${dur}s;--nl:${delay}s"><polygon class="halo" points="${poly}" pathLength="1000" stroke-width="${b+8}"/><polygon class="core" points="${poly}" pathLength="1000" stroke-width="${b}"/>
+   <polygon class="halo b" points="${poly}" pathLength="1000" stroke-width="${b+8}"/><polygon class="core b" points="${poly}" pathLength="1000" stroke-width="${b}"/></g>
+   <polygon points="0,0 ${c+o},0 0,${c+o}" fill="url(#${id})"/><polygon points="${w},${h} ${w-c-o},${h} ${w},${h-c-o}" fill="url(#${id})"/>
+   <path d="M${w-L} -5 H${w+5} V${L}" fill="none" stroke="#F3F1F1" stroke-width="4"/><path d="M-5 ${h-L} V${h+5} H${L}" fill="none" stroke="#F3F1F1" stroke-width="4"/></svg>`}
+function kxPlate(o){const lg=img(S.brand.logo)||'/img/logo.png',ph=img(o.photo);
+  return`<div class="kxp ${o.right?'right':''} ${o.cls||''}" style="${o.style||''}"><div class="kxp-sq ${ph?'has-ph':''}">${ph?`<img class="ph" src="${ph}" alt="">`:''}<img src="${lg}" alt=""></div>
+   <div class="kxp-main kx-neon-line bottom"><b class="kxp-name t-title">${esc(o.name)}</b>${o.meta?`<span class="kxp-meta t-label">${o.meta}</span>`:''}</div>
+   ${o.handle?`<div class="kxp-hd">${o.handle}</div>`:''}<div class="kxp-cap" aria-hidden="true"><i></i><i></i><i></i></div></div>`}
+const CAM_SIZES={s:[400,225],m:[480,270],l:[576,324],xl:[720,405]};
+let plyKey='';
+function lPlayer(){const id=decodeURIComponent(route.slice(2)),p=(S.players||[]).find(x=>x.id===id);if(!p)return'';
+  const M=40,PLATE=72,GAP=12,[w,hh]=CAM_SIZES[p.camSize]||CAM_SIZES.m,pos=p.camPos||'bl',right=pos.endsWith('r'),top=pos.startsWith('t');
+  const tk=p.showTicker&&S.layers.ticker&&(S.ticker.items||[]).some(Boolean)?66:0;
+  const camX=right?1920-M-w:M,camY=top?M:1080-M-tk-PLATE-GAP-hh,plateY=p.camVisible?camY+hh+GAP:(top?M:1080-M-tk-PLATE),side=right?`right:${M}px`:`left:${M}px`;
+  const tw=chan(p.twitch),handle=!p.showSocial?'':tw?icon('twitch',18)+esc(tw):p.x?icon('x',15)+esc(String(p.x).replace(/^@?/,'@')):'';
+  const meta=[p.role||'Joueur',p.game].filter(Boolean).map(esc).join('<i></i>');
+  const org=String(S.org||'KAELYX ESPORT').trim(),sp=org.indexOf(' '),tn=sp>0?org.slice(0,sp):org,ts=sp>0?org.slice(sp+1):'';
+  return`<div class="ply" data-k="${esc(p.name+pos+p.camVisible+p.camSize)}">
+   ${p.camVisible?`<div class="cam" style="left:${camX}px;top:${camY}px;width:${w}px;height:${hh}px">${kxFrame(w,hh)}</div>`:''}
+   ${kxPlate({name:p.name,meta,photo:p.photo,handle,right,cls:'plate kxp-in',style:`${side};top:${plateY}px;${p.camVisible?`width:${w}px`:'min-width:420px'};--d:.15s`})}
+   ${p.showTag?`<div class="tag" style="${right?`left:${M}px`:`right:${M}px`};top:${M}px"><div class="tag-logo"><img src="${img(S.brand.logo)||'/img/logo.png'}" alt=""></div>
+    <div class="tag-txt"><b>${esc(tn)}</b>${ts?`<small>${esc(ts)}</small>`:''}</div>${p.game?`<span class="kx-tag">${esc(p.game)}</span>`:''}</div>`:''}</div>`}
+function lPlayerTk(){const id=decodeURIComponent(route.slice(2)),p=(S.players||[]).find(x=>x.id===id);return p&&p.showTicker?lTk():''}
+
 /* une URL = une source OBS */
 /* son des alertes : joué par une seule source OBS, jamais dans l'aperçu de l'appli */
 const PREVIEW=new URLSearchParams(location.search).has('apercu');
@@ -202,6 +239,7 @@ const FIXED={starting:'starting',pause:'pause',victoire:'winner',fin:'ending',cl
 function layersFor(){
   const sc=S.program;
   if(FIXED[route])return[['bg',()=>lBg(FIXED[route])]];
+  if(route.startsWith('p/'))return[['pl',lPlayer],['tk',lPlayerTk]];
   switch(route){
     case'pov':return[];
     case'alertes':return[['al',lAl]];
@@ -224,7 +262,8 @@ function paint(){
   alertSound();
   const L=layersFor();
   L.forEach(([k,f])=>{let el=st.querySelector(`[data-l="${k}"]`);if(!el){el=document.createElement('div');el.dataset.l=k;st.appendChild(el)}
-    let h='';try{h=f()}catch(e){h=''}if(el._h!==h){el._h=h;el.innerHTML=h}});
+    let h='';try{h=f()}catch(e){h=''}if(el._h!==h){el._h=h;el.innerHTML=h;
+      if(k==='pl'){const d=el.querySelector('.ply');const key=d?d.dataset.k:'';if(key!==plyKey){plyKey=key;if(d)d.classList.add('enter')}else if(d)d.querySelectorAll('.kxp-in').forEach(n=>n.classList.remove('kxp-in'))}}});
   tick();
 }
 function tick(){const now=Date.now();st.querySelectorAll('.cd').forEach(e=>{const t=Number(e.dataset.t);e.textContent=t?mmss(t-now):'00:00'})}
