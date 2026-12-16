@@ -638,6 +638,8 @@ document.addEventListener('input',e=>{const el=e.target;if(!el.matches('[data-b]
   if(el.dataset.tw!==undefined){clearTimeout(twCfgT);twCfgT=setTimeout(()=>twConfigure(),900)}});
 document.addEventListener('change',e=>{const el=e.target;
   if(el.id==='pvSel'){pvRoute=el.value;refresh();return}
+  const sm=el.dataset.b&&el.dataset.b.match(/^pov\.slots\.(\d+)$/);
+  if(sm){snap();const s=S.pov.slots,n=+sm[1],old=s[n]||'',nv=el.value,at=s.indexOf(nv);if(nv&&at>=0&&at!==n)s[at]=old;s[n]=nv;push();render();return}
   if(el.matches('[data-b]')&&(el.dataset.rb!==undefined||el.tagName==='SELECT')){snap();bindVal(el);el.dataset.rb!==undefined?render():refresh();return}
   if(el.matches('[data-twp]')){const c=twChan(el.value);if(c!==el.value){snap();setP(S,el.dataset.b,c);push()}render();return}
   if(el.matches('[data-logo]')&&el.files[0]){const k=el.dataset.logo;const nm=el.files[0].name.replace(/\.[^.]+$/,'');readImg(el.files[0],k==='brand'||k==='sp'?600:300,u=>{commit(S=>{if(k==='brand')S.brand.logo=u;else if(k==='sp')S.sponsors.items.push({name:nm,logo:u});else S.match.teams[k].logo=u},true);toast('Logo ajouté')})}

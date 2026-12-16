@@ -111,7 +111,7 @@ setInterval(()=>{for(const k in povEls){const el=povEls[k],pl=el._pl;if(!pl||el.
 /* mises en page (éditeur repris du Streampack V1) : POV, plaques, cams, logos, fond animé, transitions */
 const QLAYOUT=new URLSearchParams(location.search).get('layout');
 const byId=id=>(S.players||[]).find(p=>p.id===id);
-let povBg=null,povDeco=null,shownId=null,trT=null,povVid=null,lastLogo=null;
+let povBg=null,povDeco=null,shownId=null,shownSlots=null,trT=null,povVid=null,lastLogo=null;
 /* transition : la vidéo WebM Kaelyx (2,65 s, fond transparent), accélérée ou ralentie selon la durée réglée ;
    la mise en page change au moment où le logo couvre l'écran (1,2 s sur 2,65 s) */
 const VID_LEN=2.65,VID_COVER=1.2;
@@ -144,9 +144,15 @@ function paintPov(){
   const lg=Number(S.fx&&S.fx.logo)||0;if(lg!==lastLogo){lastLogo=lg;if(Date.now()-lg<3000)playSting(S.fx.logoDur)}
   const P=S.pov||{},tgt=povTarget();if(!tgt)return;
   povBox.style.display=P.visible===false?'none':'';
-  if(shownId===null||QLAYOUT||!(P.layouts||[]).some(l=>l.id===shownId))shownId=tgt.id;
-  else if(tgt.id!==shownId&&!trT){const mid=povTransition();trT=setTimeout(()=>{trT=null;shownId=povTarget().id;paint()},mid)}
-  const L=(P.layouts||[]).find(l=>l.id===shownId)||tgt,items=L.items||[],slots=P.slots||[],used=new Set();
+  /* ce qui est visible à l'écran : la mise en page + les joueurs de ses emplacements */
+  const visKey=(lid,sl)=>{const L0=(P.layouts||[]).find(l=>l.id===lid);const n=L0?Math.max(0,...(L0.items||[]).filter(i=>i.kind==='pov'||i.kind==='plate').map(i=>i.slot+1)):0;return lid+'|'+(sl||[]).slice(0,n).join(',')};
+  const cur=(P.slots||[]).slice();
+  if(shownId===null||QLAYOUT||!(P.layouts||[]).some(l=>l.id===shownId)){shownId=tgt.id;shownSlots=cur}
+  else if(visKey(tgt.id,cur)!==visKey(shownId,shownSlots)){
+    if(!trT){const mid=povTransition();if(!mid){shownId=tgt.id;shownSlots=cur}
+      else trT=setTimeout(()=>{trT=null;shownId=povTarget().id;shownSlots=(S.pov.slots||[]).slice();paint()},mid)}}
+  else shownSlots=cur;
+  const L=(P.layouts||[]).find(l=>l.id===shownId)||tgt,items=L.items||[],slots=shownSlots||[],used=new Set();
   /* fond animé, percé sur les cadres Cam */
   const bgOn=items.length>0&&L.bg!==false;povBg.classList.toggle('off',!bgOn);
   if(bgOn){const holes=items.filter(i=>i.kind==='cam').map(i=>`<rect x="${i.x}" y="${i.y}" width="${i.w}" height="${i.h}" fill="black"/>`).join('');
