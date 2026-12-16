@@ -329,7 +329,7 @@ const IC={
 };
 const ico=k=>`<svg viewBox="0 0 24 24">${IC[k]||''}</svg>`;
 const NAV=[
- ['EN DIRECT',[['regie','Régie','radio'],['pov','POV','pov'],['scenes','Scènes','screen'],['lower','Lower third','lower'],['ticker','Ticker','arrow'],['score','Scoreboard','chart'],['classement','Classement Fortnite','trophy'],['alertes','Alertes & stinger','bolt'],['conducteur','Conducteur','list']]],
+ ['EN DIRECT',[['regie','Régie','radio'],['pov','POV','pov'],['scenes','Scènes','screen'],['lower','Lower third','lower'],['ticker','Ticker','arrow'],['score','Scoreboard','chart'],['alertes','Alertes & stinger','bolt'],['conducteur','Conducteur','list']]],
  ['HABILLAGE',[['joueurs','Joueurs','users'],['casters','Casters','mic'],['infos','Infos & sponsors','star'],['notes','Notes casters','note'],['identite','Identité Kaelyx','badge']]],
  ['CONFIGURATION',[['twitch','Twitch','twitch'],['liens','Liens OBS','link'],['obs','Connexion OBS','plug'],['reglages','Réglages','gear'],['checklist','Check-list','check'],['guide','Guide','book']]]
 ];
@@ -344,9 +344,9 @@ const PAGES={
  twitch:{k:'Configuration',t:'Twitch',d:'Les alertes de votre chaîne arrivent toutes seules à l\'écran : follow, sub, subs offerts, bits et raid.',r:'alertes'},
  checklist:{k:'Configuration',t:'Check-list',d:'Les points à vérifier avant chaque live.',r:'tout'},
  scenes:{k:'En direct',t:'Scènes',d:'Les écrans plein format du live. Associez chaque scène à une scène OBS pour basculer les deux en un clic.',r:'scenes'},
- lower:{k:'En direct',t:'Lower third',d:'Bandeaux d\'information en bas à gauche : nom des casters, annonces, appels à l\'action.',r:'lower-third'},
+ lower:{k:'En direct',t:'Lower third',d:'Le bandeau en bas à gauche avec le nom d\'un joueur ou d\'un caster.',r:'lower-third'},
  ticker:{k:'En direct',t:'Ticker',d:'Le bandeau défilant en bas de l\'écran.',r:'ticker'},
- score:{k:'En direct',t:'Scoreboard',d:'Configuration du match et des deux équipes, score en direct.',r:'scoreboard'},
+ score:{k:'En direct',t:'Scoreboard',d:'Choisis le jeu : les réglages du match s\'adaptent (équipes et score pour League of Legends, classement par points pour Fortnite).',r:()=>S.match.game==='fortnite'?'classement':'scoreboard'},
  classement:{k:'En direct',t:'Classement Fortnite',d:'Saisissez place et kills par game : les points se calculent tout seuls selon votre barème.',r:'classement'},
  conducteur:{k:'En direct',t:'Conducteur',d:'Le déroulé du live segment par segment, avec chrono et alerte de dépassement.',r:'tout'},
  casters:{k:'Habillage',t:'Casters',d:'L\'équipe au micro, affichée sur le Starting soon, dans la barre casters et en bandeau.',r:'casters'},
@@ -430,26 +430,27 @@ P.scenes=()=>card('Scènes',`<p class="hint">Cliquez une scène pour la mettre �
   card('Réseaux affichés sur les scènes',`<div class="row">${F('Twitch','socials.twitch')}${F('X','socials.x')}${F('YouTube','socials.youtube')}${F('TikTok','socials.tiktok')}${F('Discord','socials.discord')}</div><p class="hint">Laisse une case vide pour ne pas afficher ce réseau.</p>`)+
   (S.match.game==='fortnite'?'':card('Écran Victoire',`<div class="row" style="max-width:420px">${SEL('Vainqueur affiché','winner',S.match.teams.map((t,i)=>[i,t.name]),'data-num')}</div>`));
 
-P.lower=()=>card('Bandeau personnalisé',`<div class="row">${F('Titre','lower.title')}${F('Sous-titre','lower.sub')}${F('Masquer après (secondes, 0 = jamais)','lower.auto','type="number" min="0" data-num')}</div>
-  <div class="btns">${B('Envoyer à l\'antenne','sendLower','','v')}${B('Masquer','hideLower')}${B('Enregistrer en preset','addPreset','','o')}</div>`,SW('layers.lower','Affiché'))+
-  card('Presets',S.presets.map((p,i)=>`<div class="li"><input data-b="presets.${i}.title" value="${esc(p.title)}" aria-label="Titre"><input data-b="presets.${i}.sub" value="${esc(p.sub)}" aria-label="Sous-titre">${B('Envoyer','preset',`data-i="${i}"`,'v sm')}${X('presets',i)}</div>`).join('')||'<p class="hint">Aucun preset.</p>')+
-  card('Remplir et afficher',`<span class="lbl">Joueurs</span><div class="chips">${S.players.map((p,i)=>B(esc(p.name),'playerLower',`data-i="${i}"`,'sm')).join('')||'<span class="mu">Aucun joueur</span>'}</div><span class="lbl mt">Casters</span><div class="chips">${S.casters.map((c,i)=>B(esc(c.name),'casterLower',`data-i="${i}"`,'sm')).join('')}</div>`);
+const ltOn=n=>S.layers.lower&&S.lower.title===n;
+P.lower=()=>card('Remplir et afficher',`<span class="lbl">Joueurs</span><div class="chips">${S.players.map((p,i)=>B(esc(p.name),'playerLower',`data-i="${i}"`,'sm '+(ltOn(p.name)?'on':''))).join('')||'<span class="mu">Aucun joueur</span>'}</div><span class="lbl mt">Casters</span><div class="chips">${S.casters.map((c,i)=>B(esc(c.name),'casterLower',`data-i="${i}"`,'sm '+(ltOn(c.name)?'on':''))).join('')}</div><p class="hint" style="margin-top:14px">Un clic affiche le bandeau, un 2e clic sur le même nom le masque.</p>`);
 
 P.ticker=()=>card('Messages',`<div class="row" style="max-width:300px">${F('Vitesse (pixels par seconde)','ticker.speed','type="number" min="20" max="400" data-num')}</div>
   ${S.ticker.items.map((t,i)=>`<div class="li one"><input data-b="ticker.items.${i}" value="${esc(t)}" aria-label="Message"><span style="display:flex;gap:10px">${X('ticker.items',i)}</span></div>`).join('')}
   <div class="btns">${B('Ajouter un message','add','data-p="ticker.items"','o')}</div>`,SW('layers.ticker','Affiché'));
 
-P.score=()=>{const m=S.match;return card('Match',`<div class="row">${SEL('Jeu','match.game',[['lol','League of Legends'],['fortnite','Fortnite'],['autre','Autre jeu']],'data-rb')}${F('Compétition','match.event')}${F('Phase / tour','match.round')}${SEL('Format','match.format',[[1,'BO1'],[3,'BO3'],[5,'BO5']],'data-num')}${F('Game en cours','match.gameNo','type="number" min="1" data-num')}</div>
-  ${m.game==='fortnite'?'<p class="hint">En mode Fortnite, le scoreboard affiche le <b>top 5 du classement</b> à la place du duel.</p>':''}`,SW('layers.score','Affiché'))+
+P.score=()=>{const m=S.match;if(m.game!=='fortnite'&&m.game!=='lol')m.game='lol';
+  return card('Match',`<div class="row" style="max-width:420px">${SEL('Jeu','match.game',[['fortnite','Fortnite'],['lol','League of Legends']],'data-rb')}</div>`,SW('layers.score','Affiché'))+
+  (m.game==='fortnite'
+   ?card('Compétition',`<div class="row">${F('Compétition','match.event')}${F('Phase / tour','match.round')}${F('Game en cours','match.gameNo','type="number" min="1" data-num')}${F('Nombre de games','fn.games','type="number" min="1" max="12" data-num data-rb')}</div><p class="hint">Le scoreboard affiche le <b>top 5 du classement</b>, calculé avec le barème et les résultats ci-dessous.</p>`)+P.classement()
+   :card('Infos du match',`<div class="row">${F('Compétition','match.event')}${F('Phase / tour','match.round')}${SEL('Format','match.format',[[1,'BO1'],[3,'BO3'],[5,'BO5']],'data-num')}${F('Game en cours','match.gameNo','type="number" min="1" data-num')}</div>`)+
   card('Équipes',`<div class="teams">${m.teams.map((t,i)=>`<div class="team" style="--c:${col(t.color)}"><h3><span class="lgp">${img(t.logo)?`<img src="${img(t.logo)}" alt="">`:esc(t.tag)}</span>Équipe ${i?'B':'A'}</h3>
     <div class="row">${F('Nom',`match.teams.${i}.name`)}${F('Tag',`match.teams.${i}.tag`,'maxlength="5"')}</div>
     <div class="row"><label class="fld"><span class="lbl">Couleur</span><input type="color" data-b="match.teams.${i}.color" data-rb value="${col(t.color)}"></label>${m.game==='lol'?SEL('Côté',`match.teams.${i}.side`,[['blue','Bleu'],['red','Rouge']]):''}</div>
     <div class="row"><label class="fld"><span class="lbl">Logo</span><input type="file" accept="image/*" data-logo="${i}"></label></div>
     <div class="scr">${B('−','score',`data-i="${i}" data-d="-1" aria-label="Retirer un point"`,'ic')}<output>${t.score}</output>${B('+','score',`data-i="${i}" data-d="1" aria-label="Ajouter un point"`,'ic v')}<span style="flex:1"></span>${t.logo?B('Retirer le logo','logoClear',`data-i="${i}"`,'sm o'):''}${B('Vainqueur','winner',`data-i="${i}"`,'sm')}</div></div>`).join('')}</div>
-  <div class="btns" style="margin-top:18px">${B('Inverser les équipes','swap')}${B('Game suivante','nextGame')}${B('Scores à 0','resetScore')}</div>`)};
+  <div class="btns" style="margin-top:18px">${B('Inverser les équipes','swap')}${B('Game suivante','nextGame')}${B('Scores à 0','resetScore')}</div>`))};
 
 P.classement=()=>{const f=S.fn,G=Math.max(1,Number(f.games)||1);f.teams.forEach(t=>{t.res=t.res||[];while(t.res.length<G)t.res.push({p:'',k:''})});
-  return card('Barème',`<div class="row">${F('Placement (place:points)','fn.place')}${F('Points par kill','fn.kill','type="number" min="0" step="0.5" data-num')}${F('Nombre de games','fn.games','type="number" min="1" max="12" data-num data-rb')}</div>`)+
+  return card('Barème',`<div class="row">${F('Placement (place:points)','fn.place')}${F('Points par kill','fn.kill','type="number" min="0" step="0.5" data-num')}</div>`)+
   card('Résultats',`<p class="sample">Équipes et résultats d'exemple, à remplacer par les vôtres.</p><div class="tw"><table><thead><tr><th>Équipe</th>${Array.from({length:G},(_,g)=>`<th>G${g+1} place</th><th>G${g+1} kills</th>`).join('')}<th>Total</th><th></th></tr></thead><tbody>
   ${f.teams.map((t,i)=>`<tr><td><input data-b="fn.teams.${i}.name" value="${esc(t.name)}" aria-label="Équipe"></td>${Array.from({length:G},(_,g)=>`<td><input type="number" min="0" data-num data-b="fn.teams.${i}.res.${g}.p" value="${esc(t.res[g].p)}" aria-label="Place game ${g+1}"></td><td><input type="number" min="0" data-num data-b="fn.teams.${i}.res.${g}.k" value="${esc(t.res[g].k)}" aria-label="Kills game ${g+1}"></td>`).join('')}<td class="tot" data-tot="${i}"></td><td>${X('fn.teams',i)}</td></tr>`).join('')}
   </tbody></table></div><div class="btns" style="margin-top:16px">${B('Ajouter une équipe','fnAdd','','o')}${B('Classement à l\'antenne','scene','data-s="leaderboard"','v')}${B('Vider les résultats','fnClear')}</div>`)};
@@ -566,6 +567,7 @@ function nav(){const pg=S.ui.page,u=img(S.brand.logo);
    `<div class="sb-f"><button class="tb-s" data-act="palette">${ico('search')}<span>Rechercher</span><kbd>Ctrl K</kbd></button><span class="chip ${OBS.ok?'on':''}"><i></i>${OBS.ok?'OBS connecté':'OBS non connecté'}</span><span class="chip" id="twChip"><i></i><span>Twitch</span></span></div>`;
   setTimeout(twPaint);const sb=$('nav');if(!navReady){sb.querySelectorAll('.ni').forEach((n,i)=>n.style.setProperty('--i',i));setTimeout(()=>{navReady=true;sb.classList.add('ready')},900)}else sb.classList.add('ready')}
 function render(){
+  if(S.ui.page==='classement')S.ui.page='score';
   const pg=PAGES[S.ui.page]?S.ui.page:'regie',m=PAGES[pg];
   nav();
   const y=$('main').scrollTop;
@@ -627,7 +629,7 @@ const ACT={
   sendLower:()=>showLower(),
   hideLower:()=>{clearTimeout(ltTimer);commit(S=>S.layers.lower=false,true)},
   preset:d=>{const p=S.presets[d.i];showLower(p.title,p.sub)},
-  casterLower:d=>{const c=S.casters[d.i];showLower(c.name,c.handle)},
+  casterLower:d=>{const c=S.casters[d.i];if(ltOn(c.name))return ACT.hideLower();showLower(c.name,c.handle)},
   addPreset:()=>{commit(S=>S.presets.push({title:S.lower.title,sub:S.lower.sub}),true);toast('Preset enregistré')},
   add:d=>commit(S=>getP(S,d.p).push({casters:{name:'Nouveau caster',handle:''},'ros.items':{t:'Nouveau segment',d:5},players:{id:uid('p'),povOn:true,name:'Nouveau joueur',cat:'esport',role:'Joueur',game:'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false},'check.items':{t:'Nouveau point',d:false}}[d.p]||'Nouveau message'),true),
   del:d=>commit(S=>{const gone=getP(S,d.p).splice(Number(d.i),1)[0];if(d.p==='players'&&gone)S.pov.slots=S.pov.slots.map(x=>x===gone.id?'':x);if(d.p==='ros.items'&&S.ros.idx>=S.ros.items.length)S.ros.idx=-1},true),
@@ -640,7 +642,7 @@ const ACT={
   ...POV_ACT,
   photoUp:d=>{const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>f.files[0]&&setPhoto(+d.i,f.files[0]);f.click()},
   photoDel:d=>commit(S=>S.players[d.i].photo='',true),
-  playerLower:d=>{const p=S.players[d.i];showLower(p.name,[p.role,S.org].filter(Boolean).join(' · '))},
+  playerLower:d=>{const p=S.players[d.i];if(ltOn(p.name))return ACT.hideLower();showLower(p.name,[p.role,S.org].filter(Boolean).join(' · '))},
   stinger:()=>{commit(S=>S.fx.stinger=Date.now());const o=S.fx.stingerObs;if(OBS.ok&&o)setTimeout(()=>obsScene(o),(Number(S.fx.stingerDur)||1.6)*500)},
   logoAnim:()=>commit(S=>S.fx.logo=Date.now()),
   alert:d=>{const T={follow:['Viewer test',''],sub:['Viewer test','3 mois'],gift:['Viewer test','5'],bits:['Viewer test','500'],raid:['Streamer test','42'],don:['Viewer test','10 €']}[d.k];qAlert({type:d.k,name:T[0],amount:T[1]});toast(alertQ.length?'Alerte de test en file d\'attente':'Alerte de test envoyée')},
