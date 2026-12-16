@@ -146,14 +146,49 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .pvw.framed{outline:3px solid #9933cc;outline-offset:-3px;box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 30px rgba(153,51,204,.35)}
 .pvw:not(.framed){outline:0}
 .pdeco>div{position:absolute}
-.pbg{position:absolute;inset:0;z-index:0;overflow:hidden;background:#08070b}
-.pbg.off{display:none}
-.pbg i{position:absolute;width:1400px;height:1400px;border-radius:50%;filter:blur(120px);opacity:.55}
-.pbg .b1{left:-400px;top:-500px;background:#7a26a8;animation:pb1 18s ease-in-out infinite alternate}
-.pbg .b2{right:-500px;bottom:-600px;background:#3d1559;animation:pb2 22s ease-in-out infinite alternate}
-@keyframes pb1{to{transform:translate(500px,300px)}}@keyframes pb2{to{transform:translate(-400px,-250px)}}
-.pbg .gh{position:absolute;left:0;top:50%;transform:translateY(-50%) rotate(-6deg);display:flex;width:max-content;white-space:nowrap;animation:mq 60s linear infinite;opacity:.05}
-.pbg .gh span{font:italic 800 240px/1 'Barlow Condensed',Impact,sans-serif;text-transform:uppercase;padding-right:120px}
+/* fond animé : repris du Streampack V1 */
+.pbg{position:absolute;inset:0;z-index:0}
+  .pbg { overflow: hidden; background: #2A2B2C; }
+  .pbg { transition: opacity .6s ease, visibility 0s; }
+  .pbg.off { opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s .6s; }
+  .pbg .halo { position: absolute; width: 1300px; height: 1300px; border-radius: 50%; margin: -650px 0 0 -650px;
+    background: radial-gradient(circle, rgba(153,51,204,.40) 0%, rgba(86,28,115,.30) 30%, rgba(86,28,115,0) 64%); }
+  .pbg .halo.a { left: 1500px; top: 300px; animation: povHaloA 26s ease-in-out infinite, kx-pulse 8s ease-in-out infinite; }
+  .pbg .halo.b { left: 380px; top: 820px; opacity: .75; animation: povHaloB 32s ease-in-out infinite, kx-pulse 11s ease-in-out infinite; }
+  @keyframes povHaloA { 50% { left: 1180px; top: 640px; } }
+  @keyframes povHaloB { 50% { left: 720px; top: 420px; } }
+  .pbg .grid-bg { position: absolute; inset: 0; opacity: .55;
+    background-image: linear-gradient(rgba(201,204,209,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(201,204,209,.05) 1px, transparent 1px);
+    background-size: 80px 80px; animation: povGrid 40s linear infinite;
+    -webkit-mask-image: radial-gradient(ellipse 80% 85% at 50% 50%, #000, transparent); mask-image: radial-gradient(ellipse 80% 85% at 50% 50%, #000, transparent); }
+  @keyframes povGrid { to { background-position: 80px 80px; } }
+  .pbg canvas { position: absolute; inset: 0; opacity: .6; }
+  /* Fond soie (WebGL, /js/kx-fx.js) : remplace les halos quand il est disponible */
+  .pbg .silk { left: 0; top: 0; width: 1920px; height: 1080px; opacity: 0; transition: opacity 1.6s ease; }
+  .pbg .silk.on { opacity: 1; }
+  .pbg .silk.on ~ .halo { display: none; }
+  .pbg .band { position: absolute; width: 170px; height: 1800px; top: -360px; background: linear-gradient(110deg,#561C73 0%,#9933CC 100%); transform: rotate(24deg); opacity: .85; overflow: hidden; }
+  .pbg .band.thin { width: 22px; opacity: .5; }
+  .pbg .band::after { content: ''; position: absolute; left: 0; right: 0; height: 260px; top: -300px;
+    background: linear-gradient(transparent, rgba(243,241,241,.55), transparent); animation: povSheen 6s ease-in-out infinite; }
+  .pbg .band.thin::after { animation-delay: 1.2s; }
+  .pbg .band.l::after { animation-delay: 3s; }
+  @keyframes povSheen { 0%, 35% { top: -300px; } 85%, 100% { top: 1900px; } }
+  .pbg .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse 115% 95% at 50% 50%, rgba(42,43,44,0) 55%, rgba(42,43,44,.85) 100%); }
+  .pbg .mark { position: absolute; left: 50%; top: 50%; width: 560px; height: 560px; margin: -280px 0 0 -280px; opacity: .07; }
+  .pbg .mark img { width: 100%; height: 100%; object-fit: contain; animation: povFloat 9s ease-in-out infinite; }
+  @keyframes povFloat { 50% { transform: translateY(-14px) scale(1.02); } }
+  .pbg .band.hair { width: 4px; opacity: .45; background: #C9CCD1; }
+  .pbg .ghost { position: absolute; left: 0; bottom: 14px; display: flex; white-space: nowrap; animation: povGhost 100s linear infinite; }
+  .pbg .ghost span { font: italic 900 240px/1 'Barlow Condensed',Impact,sans-serif; text-transform: uppercase; letter-spacing: .02em; padding-right: 80px; color: transparent; -webkit-text-stroke: 2px rgba(201,204,209,.07); }
+  @keyframes povGhost { to { transform: translateX(-50%); } }
+  .pbg .dial { position: absolute; left: 50%; top: 50%; width: 760px; height: 760px; margin: -380px 0 0 -380px; overflow: visible; opacity: .8; animation: kx-spin 120s linear infinite reverse; }
+  .pbg .dial circle { fill: none; }
+  .pbg .corner { position: absolute; width: 46px; height: 46px; border: 0 solid rgba(201,204,209,.35); }
+  .pbg .corner.tl { left: 36px; top: 36px; border-width: 2px 0 0 2px; } .pbg .corner.tr { right: 36px; top: 36px; border-width: 2px 2px 0 0; }
+  .pbg .corner.bl { left: 36px; bottom: 36px; border-width: 0 0 2px 2px; } .pbg .corner.br { right: 36px; bottom: 36px; border-width: 0 2px 2px 0; }
+@keyframes kx-pulse{0%,100%{opacity:.8}50%{opacity:1}}
+@keyframes kx-spin{to{transform:rotate(360deg)}}
 .pp{animation:plateIn .75s cubic-bezier(.2,.8,.2,1) both}
 @keyframes plateIn{0%{clip-path:inset(0 100% 0 0);transform:translateX(-40px)}100%{clip-path:inset(0 -40px -40px 0);transform:none}}
 .plate{position:absolute;left:0;top:0;display:flex;height:72px;transform-origin:0 0;filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))}
@@ -175,3 +210,21 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .psw{position:absolute;inset:0;overflow:hidden}
 .psw i{position:absolute;top:-10%;height:120%;width:150%;left:105%;transform:skewX(-18deg);animation:sgw 1s cubic-bezier(.75,0,.25,1) forwards;--d:1s}
 .psw i:nth-child(1){background:#9933cc}.psw i:nth-child(2){background:#0b0710;animation-delay:.06s}
+
+/* plaque du pseudo animée : lumières violettes */
+.pl-main::after{content:"";position:absolute;left:0;bottom:0;width:30%;height:3px;background:linear-gradient(90deg,rgba(153,51,204,0),rgba(153,51,204,.95) 35%,#F3F1F1 50%,rgba(153,51,204,.95) 65%,rgba(153,51,204,0));box-shadow:0 0 10px rgba(153,51,204,.9),0 0 22px rgba(153,51,204,.6);transform:translateX(-110%);animation:plLine 4.5s linear infinite}
+@keyframes plLine{to{transform:translateX(380%)}}
+.pl-main::before{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;background:linear-gradient(100deg,transparent,rgba(201,138,240,.22),rgba(255,255,255,.18),transparent);transform:translateX(-140%) skewX(-18deg);animation:plShine 7s ease-in-out 1.5s infinite}
+@keyframes plShine{0%,70%{transform:translateX(-140%) skewX(-18deg)}100%{transform:translateX(420%) skewX(-18deg)}}
+.pl-logo{animation:plGlow 3.2s ease-in-out infinite}
+@keyframes plGlow{0%,100%{box-shadow:inset 0 0 0 1px rgba(243,241,241,.18),0 0 0 rgba(153,51,204,0)}50%{box-shadow:inset 0 0 0 1px rgba(243,241,241,.4),0 0 26px rgba(180,77,230,.85)}}
+.pl-logo img{animation:plImg 3.2s ease-in-out infinite}
+@keyframes plImg{50%{filter:drop-shadow(0 0 10px #fff) drop-shadow(0 0 18px #c98af0)}}
+.pl-cap i{animation:plBar 1.6s ease-in-out infinite}
+.pl-cap i:nth-child(2){animation-delay:.2s}.pl-cap i:nth-child(3){animation-delay:.4s}
+@keyframes plBar{0%,100%{filter:none}40%{filter:brightness(1.8) drop-shadow(0 0 6px #c98af0)}}
+.plate{animation:plAura 3.2s ease-in-out infinite}
+@keyframes plAura{0%,100%{filter:drop-shadow(0 10px 24px rgba(0,0,0,.55))}50%{filter:drop-shadow(0 10px 24px rgba(0,0,0,.55)) drop-shadow(0 0 16px rgba(153,51,204,.55))}}
+/* transition vidéo (WebM transparent) */
+.pvid{position:absolute;inset:0;width:1920px;height:1080px;z-index:20;pointer-events:none;display:none}
+.pvid.on{display:block}

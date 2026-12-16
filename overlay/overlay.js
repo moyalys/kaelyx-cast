@@ -111,21 +111,37 @@ setInterval(()=>{for(const k in povEls){const el=povEls[k],pl=el._pl;if(!pl||el.
 /* mises en page (éditeur repris du Streampack V1) : POV, plaques, cams, logos, fond animé, transitions */
 const QLAYOUT=new URLSearchParams(location.search).get('layout');
 const byId=id=>(S.players||[]).find(p=>p.id===id);
-let povBg=null,povDeco=null,shownId=null,trT=null;
-const STING={normal:2600,court:2000,eclair:1600};
+let povBg=null,povDeco=null,shownId=null,trT=null,povVid=null,lastLogo=null;
+/* transition : la vidéo WebM Kaelyx (2,65 s, fond transparent), accélérée ou ralentie selon la durée réglée ;
+   la mise en page change au moment où le logo couvre l'écran (1,2 s sur 2,65 s) */
+const VID_LEN=2.65,VID_COVER=1.2;
+function playSting(dur){if(!povVid)return 0;const d=Math.max(.5,Math.min(8,Number(dur)||VID_LEN));
+  try{povVid.pause();povVid.currentTime=0;povVid.playbackRate=VID_LEN/d;povVid.classList.add('on');povVid.play().catch(()=>{})}catch(e){}
+  return d*1000*VID_COVER/VID_LEN}
+function starfield(canvas,count){const ctx=canvas.getContext('2d'),W=canvas.width=1920,H=canvas.height=1080;
+  const stars=Array.from({length:count},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.6+.3,a:Math.random()*.6+.2,s:Math.random()*.02+.004,p:Math.random()*6.28,c:Math.random()<.2?'201,204,209':'243,241,241',v:Math.random()*.08+.01}));
+  (function loop(t){ctx.clearRect(0,0,W,H);for(const s of stars){s.x-=s.v;if(s.x<-2)s.x=W+2;const a=s.a*(.55+.45*Math.sin(t*s.s*.06+s.p));ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,6.283);ctx.fillStyle=`rgba(${s.c},${a})`;ctx.fill()}requestAnimationFrame(loop)})(0)}
 function povTarget(){const P=S.pov||{},ls=P.layouts||[];return ls.find(l=>l.id===(QLAYOUT||P.layout))||ls[0]}
 function povTransition(){const P=S.pov||{},t=P.transition||'logo';if(t==='none')return 0;
   const fx=document.createElement('div');fx.className='ptr';fx.style.zIndex=20;
-  if(t==='logo'){const d=STING[P.stingLen]||2000;fx.innerHTML=`<div class="la" style="--d:${d}ms"><span class="fl"></span><div class="m">${LOGO()}</div></div>`;povBox.appendChild(fx);setTimeout(()=>fx.remove(),d+200);return d*.45}
+  if(t==='logo')return playSting(P.stingDur);
   if(t==='sweep'){fx.innerHTML='<div class="psw"><i></i><i></i></div>';povBox.appendChild(fx);setTimeout(()=>fx.remove(),1100);return 450}
   povBox.classList.add('pfade');setTimeout(()=>povBox.classList.remove('pfade'),520);return 260}
 function plateHTML(i,p){const k=i.h/72,u=img(S.brand.logo)||'/img/logo.png',meta=[p.role||'Joueur',S.org].filter(Boolean).map(esc).join('<i></i>');
   return`<div class="pp" style="left:${i.x}px;top:${i.y}px;width:${i.w}px;height:${i.h}px;z-index:4"><div class="plate ${i.h<56?'slim':''}" style="width:${i.w/k}px;transform:scale(${k})">
    <div class="pl-logo"><img src="${u}" alt=""></div><div class="pl-main"><b class="pl-name">${esc(p.name)}</b><span class="pl-meta">${meta}</span></div><div class="pl-cap"><i></i><i></i><i></i></div></div></div>`}
 function paintPov(){
-  if(!povBox){povBox=document.createElement('div');povBox.className='povb';povBg=document.createElement('div');povBg.className='pbg';
-    povBg.innerHTML='<i class="b1"></i><i class="b2"></i><div class="gh"></div>';povDeco=document.createElement('div');povDeco.className='pdeco';
-    povBox.append(povBg,povDeco);st.prepend(povBox)}
+  if(!povBox){povBox=document.createElement('div');povBox.className='povb';povBg=document.createElement('div');povBg.className='pbg off';
+    povBg.innerHTML=` <canvas class="silk" data-silk></canvas> <div class="halo a"></div><div class="halo b"></div> <div class="grid-bg"></div> <canvas data-stars></canvas> <div class="ghost" data-ghost></div> <svg class="dial" viewBox="0 0 760 760" aria-hidden="true"> <circle cx="380" cy="380" r="374" stroke="rgba(201,204,209,.10)" stroke-width="1"/> <circle cx="380" cy="380" r="366" stroke="rgba(201,204,209,.16)" stroke-width="9" stroke-dasharray="1.5 16.5"/> <circle cx="380" cy="380" r="366" stroke="rgba(153,51,204,.55)" stroke-width="9" stroke-dasharray="1.5 113.5"/> <circle cx="380" cy="380" r="300" stroke="rgba(201,204,209,.08)" stroke-width="1" stroke-dasharray="4 10"/> </svg> <div class="mark" data-mark></div> <div class="band" style="left:1730px"></div><div class="band thin" style="left:1670px"></div><div class="band hair" style="left:1622px"></div> <div class="band l" style="left:20px;top:-500px"></div><div class="band thin l" style="left:220px;top:-500px"></div> <div class="vignette"></div>`;
+    povDeco=document.createElement('div');povDeco.className='pdeco';
+    povVid=document.createElement('video');povVid.className='pvid';povVid.src='/img/kaelyx-stinger.webm';povVid.muted=true;povVid.playsInline=true;povVid.preload='auto';
+    povVid.addEventListener('ended',()=>povVid.classList.remove('on'));
+    povBox.append(povBg,povDeco,povVid);st.prepend(povBox);
+    starfield(povBg.querySelector('[data-stars]'),110);
+    try{if(window.KXFX)KXFX.silk(povBg.querySelector('[data-silk]'),{focus:[.5,.5],strength:.85})}catch(e){}
+    lastLogo=Number(S.fx&&S.fx.logo)||0}
+  /* « Animation logo (POV) » de la régie : la même vidéo */
+  const lg=Number(S.fx&&S.fx.logo)||0;if(lg!==lastLogo){lastLogo=lg;if(Date.now()-lg<3000)playSting(S.fx.logoDur)}
   const P=S.pov||{},tgt=povTarget();if(!tgt)return;
   povBox.style.display=P.visible===false?'none':'';
   if(shownId===null||QLAYOUT||!(P.layouts||[]).some(l=>l.id===shownId))shownId=tgt.id;
@@ -136,7 +152,8 @@ function paintPov(){
   if(bgOn){const holes=items.filter(i=>i.kind==='cam').map(i=>`<rect x="${i.x}" y="${i.y}" width="${i.w}" height="${i.h}" fill="black"/>`).join('');
     const mask=holes?`url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1080"><rect width="1920" height="1080" fill="white"/>${holes}</mask></defs><rect width="1920" height="1080" mask="url(#m)"/></svg>`)}")`:'';
     if(povBg._m!==mask){povBg._m=mask;povBg.style.webkitMaskImage=povBg.style.maskImage=mask;povBg.style.webkitMaskSize=povBg.style.maskSize=mask?'1920px 1080px':''}
-    const word=esc(S.org||'KAELYX ESPORT'),gh=povBg.querySelector('.gh');if(gh._w!==word){gh._w=word;const half=Array.from({length:4},()=>`<span>${word}</span>`).join('');gh.innerHTML=half+half}}
+    const word=esc(S.org||'KAELYX ESPORT'),gh=povBg.querySelector('[data-ghost]');if(gh._w!==word){gh._w=word;const half=Array.from({length:4},()=>`<span>${word}</span>`).join('');gh.innerHTML=half+half}
+    const mk=povBg.querySelector('[data-mark]'),lu=img(S.brand.logo)||'/img/logo.png';if(mk._u!==lu){mk._u=lu;mk.innerHTML=`<img src="${lu}" alt="">`}}
   /* POV : un lecteur par joueur, gardé quand il change de place (pas de rechargement) */
   items.forEach((i,j)=>{if(i.kind!=='pov')return;const p=byId(slots[i.slot]);if(!p)return;const key='p'+p.id;if(used.has(key))return;used.add(key);
     const c=chan(p.twitch);let el=povEls[key];if(!el){el=document.createElement('div');el.className='pvw';povEls[key]=el;povBox.insertBefore(el,povDeco)}
@@ -180,7 +197,7 @@ function layersFor(){
   const sc=S.program;
   if(FIXED[route])return[['bg',()=>lBg(FIXED[route])]];
   switch(route){
-    case'pov':return[['la',lLa]];
+    case'pov':return[];
     case'alertes':return[['al',lAl]];
     case'stinger':return[['sg',lSt]];
     case'sponsors':return[['sp',lSp]];

@@ -18,8 +18,8 @@ const DEF={
   cd:{starting:{t:0,label:'Le live commence dans'},pause:{t:0,label:'On revient dans'},ending:{t:0,label:'Fin du stream dans'}},
   org:'KAELYX ESPORT',
   players:[{id:'p1',name:'Yayaz',role:'Joueur',twitch:''},{id:'p2',name:'Cherot',role:'Joueur',twitch:''},{id:'p3',name:'Haku',role:'Joueur',twitch:''}],
-  pov:{visible:true,layout:'duo',main:0,slots:[],layouts:[],transition:'logo',stingLen:'court',audio:'main',qMain:'chunked',qSmall:'480p30',preload:true},
-  fx:{stinger:0,logo:0,stingerDur:1.6,logoDur:1.6,alertDur:6,alert:null,stingerObs:''},
+  pov:{visible:true,layout:'duo',main:0,slots:[],layouts:[],transition:'logo',stingDur:2.65,audio:'main',qMain:'chunked',qSmall:'480p30',preload:true},
+  fx:{stinger:0,logo:0,stingerDur:1.6,logoDur:2.65,alertDur:6,alert:null,stingerObs:''},
   sponsors:{visible:false,interval:8,items:[]},
   goal:{visible:false,label:'Objectif subs',cur:0,max:50,kind:'subs'},
   sound:{on:true,master:80,src:'alertes',app:false,cut:true,types:Object.fromEntries(['follow','sub','gift','bits','raid','don'].map(k=>[k,{on:true,vol:100,v:0,name:''}]))},
@@ -437,7 +437,7 @@ P.pov0=()=>{const n=povSlotCount(povLive()),opts=[['','— aucun —'],...S.play
   ${S.players.length?'':`<div class="empty"><b>Aucun joueur à mettre en grand</b><span>Les POV affichent les joueurs créés dans l'onglet Joueurs.</span>${B('Ajouter un joueur','go','data-p="joueurs"','v')}</div>`}
   <div class="row mt">${Array.from({length:n},(_,s)=>SEL(s?`POV ${s+1} (petite)`:'POV 1 (principale)',`pov.slots.${s}`,opts,'data-rb')).join('')}
    ${SEL('Transition entre mises en page','pov.transition',[['logo','Logo Kaelyx (broadcast)'],['sweep','Bande oblique'],['fade','Fondu'],['none','Aucune']],'data-rb')}
-   ${S.pov.transition==='logo'?SEL('Durée de la transition logo','pov.stingLen',[['normal','Normale (2,6 s)'],['court','Courte (2 s)'],['eclair','Éclair (1,6 s)']]):''}</div>
+   ${S.pov.transition==='logo'?F('Durée de la transition logo (secondes)','pov.stingDur','type="number" min="0.5" max="8" step="0.05" data-num'):''}</div>
   <div class="btns">${B('Jouer l\'animation logo','logoAnim','','v2')}<span class="hint" style="margin:0;align-self:center">Par exemple avant un replay ou un moment fort.</span></div>`,SW('pov.visible','Afficher les POV'))};
 P.pov2=()=>card('Son & image des POV',`<div class="row">${SEL('Qui on entend','pov.audio',[['main','POV principale seulement'],['all','Toutes les POV'],['none','Aucune (muettes)']])}
    ${SEL('Qualité de la POV principale','pov.qMain',[['chunked','Source (jusqu\'à 1080p60)'],['1080p60','1080p'],['720p60','720p 60 i/s'],['720p30','720p 30 i/s'],['auto','Automatique']])}
