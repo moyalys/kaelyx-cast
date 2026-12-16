@@ -63,7 +63,10 @@ function lAl(){const a=S.fx&&S.fx.alert;if(!a)return'';const d=(Number(S.fx.aler
   const u=img(S.brand.logo)||'/img/logo.png';
   const sp=Array.from({length:18},(_,i)=>{const g=i/18*Math.PI*2,r=170+(i%3)*60;return`<span class="sp" style="--i:${i};--x:${Math.round(Math.cos(g)*r*2.1)}px;--y:${Math.round(Math.sin(g)*r)}px"></span>`}).join('');
   return`<div class="al" data-t="${a.at}" style="--d:${d}ms"><div class="alw"><div class="alc"><span class="alk"><img src="${u}" alt=""></span><div><small>${esc((ALT[a.type]||ALT.follow)(a.amount))}</small><b>${esc(a.name)}</b><span>Merci pour le soutien !</span></div></div></div>${sp}</div>`}
-function lSp(){const sp=S.sponsors;if(!sp||!sp.visible)return'';const it=sp.items.filter(x=>img(x.logo));if(!it.length)return'';
+function lSp(){const sp=S.sponsors;if(!sp)return'';
+  const sh=sp.shot,one=sh&&Number(sh.until)>now()&&sp.items[sh.i]&&img(sp.items[sh.i].logo)?sp.items[sh.i]:null;
+  if(one)return`<div class="spn shot" data-k="${sh.t}"><small>Partenaire</small><div><img src="${img(one.logo)}" alt="${esc(one.name)}"></div><i style="animation-duration:${(Number(sh.until)-Number(sh.t))/1000}s"></i></div>`;
+  if(!sp.visible)return'';const it=sp.items.filter(x=>img(x.logo));if(!it.length)return'';
   const i=Math.floor(now()/((Number(sp.interval)||8)*1000))%it.length;
   return`<div class="spn"><small>Partenaire</small><div><img src="${img(it[i].logo)}" alt="${esc(it[i].name)}" data-i="${i}"></div></div>`}
 function lGo(){const g=S.goal;if(!g||!g.visible)return'';const c=Number(g.cur)||0,m=Math.max(1,Number(g.max)||1),p=Math.min(100,c/m*100);

@@ -241,7 +241,7 @@ td:first-child input{text-align:left;min-width:150px}
 @keyframes tick{50%{opacity:.55}}
 /* entrée de page : en-tête puis cartes l'une après l'autre */
 .main.enter .ph{animation:kIn .45s cubic-bezier(.2,.8,.2,1) both}
-.main.enter .ckbar,.main.enter>.card,.main.enter .rg>.card,.main.enter .cols>.card{animation:kIn .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*55ms + 80ms)}
+.main.enter .ckbar,.main.enter #pgc>.card,.main.enter .rg>.card,.main.enter .cols>.card{animation:kIn .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*55ms + 80ms)}
 .sb .ni{animation:kSide .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*22ms)}
 .sb.ready .ni{animation:none}
 /* menu */
@@ -392,3 +392,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 .mvf iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
 .mvt b{padding:10px 12px;font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:8px}
 .mvt.on b::after{content:"À l'antenne";margin-left:auto;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:var(--v);padding:3px 7px}
+
+.pvsel{margin-top:4px}.pvsel .fld{flex:1 1 180px}
+.spr{display:flex;align-items:center;justify-content:space-between;margin:18px 0 10px}
+.spd{display:flex;align-items:center;gap:6px;color:var(--mu);font-weight:700}.spd input{width:64px;text-align:center}
+.spg{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.spb{all:unset;cursor:pointer;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 10px 14px;background:#1c1c20;outline:1px solid #303037;transition:outline-color .2s,transform .2s}
+.spb:hover{outline-color:var(--v);transform:translateY(-2px)}
+.spb span{height:46px;display:grid;place-items:center}.spb img{max-width:96px;max-height:46px}
+.spb b{font-size:13px;font-weight:700;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spb>i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--v);transform:scaleX(0);transform-origin:left}
+.spb.on{outline:2px solid var(--v);background:linear-gradient(180deg,rgba(153,51,204,.25),#1c1c20)}
+.spb.on>i{animation:spB var(--d) linear both}
+@keyframes spB{from{transform:scaleX(1)}to{transform:scaleX(0)}}

@@ -224,3 +224,8 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .pvid{position:absolute;inset:0;width:1920px;height:1080px;z-index:20;pointer-events:none;display:none}
 .pvid.on{display:block}
 .pl-logo.ph img{width:100%;height:100%;object-fit:cover;filter:none}
+
+.spn.shot{animation:spIn .55s cubic-bezier(.16,1,.3,1) both}
+.spn.shot>i{position:absolute;left:0;bottom:0;height:3px;width:100%;background:linear-gradient(90deg,#561C73,#9933CC);transform-origin:left;animation:spBar linear both}
+@keyframes spIn{from{opacity:0;transform:translateX(60px) skewX(-6deg)}to{opacity:1;transform:none}}
+@keyframes spBar{from{transform:scaleX(1)}to{transform:scaleX(0)}}

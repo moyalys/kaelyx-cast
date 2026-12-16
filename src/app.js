@@ -22,7 +22,7 @@ const DEF={
   players:[{id:'p1',name:'Yayaz',role:'Joueur',twitch:''},{id:'p2',name:'Cherot',role:'Joueur',twitch:''},{id:'p3',name:'Haku',role:'Joueur',twitch:''}],
   pov:{visible:true,layout:'duo',main:0,slots:[],layouts:[],transition:'logo',stingDur:2.65,audio:'main',qMain:'chunked',qSmall:'480p30',preload:true},
   fx:{stinger:0,logo:0,stingerDur:1.6,logoDur:2.65,alertDur:6,alert:null,stingerObs:''},
-  sponsors:{visible:false,interval:8,items:[]},
+  sponsors:{visible:false,interval:8,items:[],shotDur:8,shot:null},
   goal:{visible:false,label:'Objectif subs',cur:0,max:50,kind:'subs'},
   sound:{on:true,master:80,src:'alertes',app:false,cut:true,types:Object.fromEntries(['follow','sub','gift','bits','raid','don'].map(k=>[k,{on:true,vol:100,v:0,name:''}]))},
   twitch:{channel:'',clientId:'',alerts:{follow:true,sub:true,gift:true,bits:true,raid:true}},
@@ -393,21 +393,30 @@ P.regie=()=>{const left=S.check.items.filter(i=>!i.d).length;
  return`<button class="ckbar" data-act="go" data-p="checklist"><span>Check-list : ${left?`${left} point${left>1?'s':''} à vérifier avant le live`:'tout est prêt pour le live'}</span><span class="lk">Voir →</span></button>`+
  card('Transitions',`<div class="btns">${B(ico('bolt')+'Lancer le stinger<kbd>Ctrl Maj S</kbd>','stinger','','v xl')}${B('Animation logo (POV)<kbd>Ctrl Maj P</kbd>','logoAnim','','v2 xl')}</div>`,LK('Réglages','alertes'),'tr')+
  `<div class="rg">`+
- card('POV',`${SW('pov.visible','Visible')}<span class="lbl mt">Mise en page</span>${povLayouts()}<span class="lbl mt">Mettre en grand</span>${povPl().length?povMains():`<div class="nopl"><i>${ico('pov')}</i><div><b>Aucun joueur</b><span>Crée tes joueurs pour les mettre en grand.</span>${B('Ajouter un joueur','go','data-p="joueurs"','v')}</div></div>`}`)+
+ card('POV',`${SW('pov.visible','Visible')}<span class="lbl mt">Mise en page</span>${povLayouts()}<span class="lbl mt">Mettre en grand</span>${povPl().length?povSlotSel():`<div class="nopl"><i>${ico('pov')}</i><div><b>Aucun joueur</b><span>Crée tes joueurs pour les mettre en grand.</span>${B('Ajouter un joueur','go','data-p="joueurs"','v')}</div></div>`}`)+
  card('Lower third',`<div class="btns ltr">${B('Afficher','sendLower','','v')}${B('Masquer','hideLower')}<span class="ltt">${esc(S.lower.title)||'–'}</span></div>`,`<span class="badge ${S.layers.lower?'on':''}">${S.layers.lower?'Affiché':'Masqué'}</span>`)+
  card('Comptes à rebours',cdRows(),LK('Scènes','scenes'))+
- card('Score',`${SW('layers.score','Visible')}<div class="gc mt"><span class="lbl">Game en cours</span><span class="chips">${B('−','gameNo','data-d="-1" aria-label="Game précédente"','ic')}<output>${S.match.gameNo}</output>${B('+','gameNo','data-d="1" aria-label="Game suivante"','ic v')}</span></div>${miniScore()}<div class="r">${LK('Tout le scoreboard',S.match.game==='fortnite'?'classement':'score')}</div>`)+
  card('Bandeaux & alertes',`${SW('layers.ticker','Ticker visible')}<span class="lbl mt">Alerte de test</span><div class="chips">${ALERTS.map(([k,l])=>B(l,'alert',`data-k="${k}"`,'sm')).join('')}</div>`)+
- card('Scène à l\'antenne',`<div class="chips">${SCENES.map(([k,l],i)=>B(l,'scene',`data-s="${k}" title="Touche ${i+1}"`,'sm '+(S.program===k?'on':''))).join('')}</div>${OBS.ok?`<span class="lbl mt">Scènes OBS</span><div class="chips">${OBS.scenes.map(n=>B(esc(n),'obsScene',`data-n="${esc(n)}"`,'sm '+(n===OBS.cur?'on':''))).join('')}</div>`:''}<div class="mt">${SW('layers.casters','Barre casters visible')}</div>`,LK('Scènes','scenes'))+
- card('Sponsors & objectif',`${SW('sponsors.visible','Sponsors visibles')}<div class="mt">${SW('goal.visible','Objectif visible')}</div><div class="gc mt"><span class="lbl" data-goal>${esc(S.goal.label)} · ${S.goal.cur} / ${S.goal.max}</span><span class="chips">${B('−','goal','data-d="-1" aria-label="Retirer"','ic')}${B('+','goal','data-d="1" aria-label="Ajouter"','ic v')}</span></div>`,LK('Réglages','infos'))+
+ card('Sponsors & objectif',spCard(),LK('Réglages','infos'))+
  card('Conducteur',rosNow()+`<div class="btns">${S.ros.idx<0?B('Démarrer','rosStart','','v sm'):B('Précédent','rosPrev','','sm')+B('Suivant','rosNext','','v sm')}</div>`,LK('Déroulé','conducteur'))+
- `</div>`+multivue()};
+ `</div>`};
+const povSlotSel=()=>{const n=povSlotCount(povLive()),opts=[['','— aucun —'],...povPl().map(p=>[p.id,p.name])];
+  return`<div class="row pvsel">${Array.from({length:n},(_,s)=>SEL(s?`POV ${s+1}`:'POV 1 (en grand)',`pov.slots.${s}`,opts,'data-rb')).join('')}</div>`};
+const spLive=()=>{const t=S.sponsors.shot;return t&&Number(t.until)>Date.now()?t:null};
+const spCard=()=>{const it=S.sponsors.items,sh=spLive();
+  return`${SW('sponsors.visible','Rotation des sponsors')}
+  <div class="spr"><span class="lbl" style="margin:0">Lancer un sponsor</span><label class="spd"><input type="number" min="2" max="60" data-num data-b="sponsors.shotDur" value="${esc(S.sponsors.shotDur||8)}" aria-label="Durée en secondes"><span>s</span></label></div>
+  ${it.length?`<div class="spg">${it.map((s,i)=>`<button class="spb ${sh&&sh.i===i?'on':''}" data-act="spShot" data-i="${i}" title="Afficher ${esc(s.name)} pendant ${S.sponsors.shotDur||8} s"><span><img src="${img(s.logo)}" alt=""></span><b>${esc(s.name)}</b><i style="--d:${S.sponsors.shotDur||8}s"></i></button>`).join('')}</div>`
+   :`<p class="hint">Aucun sponsor. Ajoute leurs logos dans ${LK('Infos & sponsors','infos')}</p>`}
+  <div class="mt">${SW('goal.visible','Objectif visible')}</div><div class="gc mt"><span class="lbl" data-goal>${esc(S.goal.label)} · ${S.goal.cur} / ${S.goal.max}</span><span class="chips">${B('−','goal','data-d="-1" aria-label="Retirer"','ic')}${B('+','goal','data-d="1" aria-label="Ajouter"','ic v')}</span></div>`};
 const MV_TILES=[['starting','Starting soon'],['pause','BRB'],['technique','Problème technique'],['fin','Fin de stream'],['chatting','Just chatting'],['pov','POV'],['casters','Casters'],['lower-third','Lower third'],['scoreboard','Scoreboard'],['ticker','Ticker'],['classement','Classement'],['victoire','Victoire']];
 const progRoute=()=>{const s=SCENES.find(x=>x[0]===S.program);return s?s[3]:''};
-function multivue(){const on=progRoute();
-  return`<div class="mvh"><div class="kick"><span class="claws"><b></b><b></b><b></b></span>Multivue</div><p>Clique sur une vignette pour l'ouvrir dans l'aperçu. Cadre violet : à l'antenne.</p></div>
+function mainBox(){const m=$('main');if($('pgc'))return;m.innerHTML='<div id="pgc"></div><div id="mvBox" hidden></div>';$('mvBox').innerHTML=multivue()}
+function mvMark(){const on=progRoute();document.querySelectorAll('.mvt').forEach(t=>{const r=t.dataset.r;t.classList.toggle('sel',r===pvRoute);t.classList.toggle('on',r===on||(r==='pov'&&S.program==='live'&&S.pov.visible))})}
+function multivue(){const on='';
+  return`<div class="mvh"><div class="kick">Multivue</div><p>Clique sur une vignette pour l'ouvrir dans l'aperçu. Cadre violet : à l'antenne.</p></div>
   <div class="mvg">${MV_TILES.map(([r,l])=>`<button class="mvt ${r===on||(r==='pov'&&S.program==='live'&&S.pov.visible)?'on':''} ${pvRoute===r?'sel':''}" data-act="pvSet" data-r="${r}"><span class="mvf" data-mvf="${r}"></span><b>${l}</b></button>`).join('')}</div>`}
-const MVF={};
+const MVF={};let spT=0;
 function mvMount(){document.querySelectorAll('[data-mvf]').forEach(s=>{const r=s.dataset.mvf;let f=MVF[r];
   if(!f){f=document.createElement('iframe');f.addEventListener('load',()=>setTimeout(mvPost,50));f.src=url(r)+'?apercu&mv';f.title=r;f.tabIndex=-1;f.setAttribute('aria-hidden','true');MVF[r]=f}
   if(f.parentNode!==s)s.appendChild(f)})}
@@ -560,21 +569,21 @@ function render(){
   const pg=PAGES[S.ui.page]?S.ui.page:'regie',m=PAGES[pg];
   nav();
   const y=$('main').scrollTop;
-  $('main').innerHTML=`<div class="ph">${pg==='regie'?`<span class="chip phc ${OBS.ok?'on':''}"><i></i>${OBS.ok?'OBS connecté':'OBS non connecté'}</span>`:''}<div class="kick">${m.k}</div><h1>${m.t}</h1><p>${m.d}</p></div>`+P[pg]();
+  mainBox();$('pgc').innerHTML=`<div class="ph">${pg==='regie'?`<span class="chip phc ${OBS.ok?'on':''}"><i></i>${OBS.ok?'OBS connecté':'OBS non connecté'}</span>`:''}<div class="kick">${m.k}</div><h1>${m.t}</h1><p>${m.d}</p></div>`+P[pg]();
   $('main').scrollTop=y;
   const mn=$('main');mn.querySelectorAll('input[type=range]').forEach(r=>r.style.setProperty('--p',((r.value-(r.min||0))/((r.max||100)-(r.min||0))*100)+'%'));
-  if(enterNext){enterNext=false;mn.querySelectorAll('.ckbar,.main>.card,.rg>.card,.cols>.card').forEach((c,i)=>c.style.setProperty('--i',i));
+  if(enterNext){enterNext=false;mn.querySelectorAll('.ckbar,#pgc>.card,.rg>.card,.cols>.card').forEach((c,i)=>c.style.setProperty('--i',i));
     mn.classList.remove('enter');void mn.offsetWidth;mn.classList.add('enter');clearTimeout(enterT);enterT=setTimeout(()=>mn.classList.remove('enter'),1400)}
   /* petit rebond sur les chiffres qui viennent de changer */
   mn.querySelectorAll('output, .ms b').forEach((o,i)=>{const k=(o.closest('[data-tot],.qs,.gc,.scr,.ms>div')||o).textContent.slice(0,24)+'|'+i,v=o.textContent;
     const key=S.ui.page+i;if(prevVals[key]!==undefined&&prevVals[key]!==v)o.classList.add('bump');prevVals[key]=v});
-  if(pg==='regie')mvMount();
+  $('mvBox').hidden=pg!=='regie';if(pg==='regie')mvMount();
   refresh();
 }
 let pvShown='',enterNext=true,enterT,prevVals={};
 let ready=false;
 function refresh(){if(!ready)return;
-  document.querySelectorAll('.mvt').forEach(t=>t.classList.toggle('sel',t.dataset.r===pvRoute));
+  mvMark();
   const ub=$('updBtn');if(ub){ub.hidden=!(UPD.state==='ready'||UPD.state==='downloading');ub.textContent=UPD.state==='ready'?`Mise à jour ${UPD.next} prête · installer`:`Mise à jour ${UPD.percent} %`;ub.disabled=UPD.state!=='ready'}
   if(S.ui.page==='pov'&&!povDrag)povSync();
   const ut=$('updTxt');if(ut)ut.textContent=updText();
@@ -650,6 +659,10 @@ const ACT={
   copy:d=>{api.copy(d.u);toast('Lien copié')},
   open:d=>api.open(d.u),
   pvSet:d=>{pvRoute=d.r;refresh()},
+  spShot:d=>{const i=+d.i,s=S.sponsors.items[i];if(!s)return;const live=spLive();
+    if(live&&live.i===i){commit(S=>S.sponsors.shot=null,true);toast(s.name+' retiré');return}
+    const dur=Math.max(2,Math.min(60,Number(S.sponsors.shotDur)||8));commit(S=>S.sponsors.shot={i,until:Date.now()+dur*1000,t:Date.now()},true);toast(s.name+' à l\'écran pendant '+dur+' s');
+    clearTimeout(spT);spT=setTimeout(()=>{if(S.ui.page==='regie')render()},dur*1000+150)},
   pvCopy:()=>{api.copy($('pvUrl').textContent);toast('Lien copié')},
   pvOpen:()=>api.open($('pvUrl').textContent),
   pvReload:()=>{pvShown='';refresh()},
