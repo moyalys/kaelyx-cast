@@ -18,7 +18,7 @@ const cd=k=>`<span class="cd" data-t="${cdT(k)}">00:00</span>`;
 
 function lBg(sc){
   const m=S.match,[a,b]=m.teams;
-  if(SCN_KEYS.includes(sc))return'';
+  if(SCN_KEYS.includes(sc)||sc==='leaderboard')return'';
   if(sc==='starting')return`<div class="full">${brandMark()}<div class="kick">${esc(cdL('starting'))}</div><div class="big">${cd('starting')}</div>
     <div class="evt">${esc(m.event)}<small>${esc(m.round)}</small></div>
     ${m.game==='fortnite'?'':`<div class="vs"><div class="t">${logo(a,110)}${esc(a.tag)}</div><em>VS</em><div class="t">${esc(b.tag)}${logo(b,110)}</div></div>`}
@@ -295,7 +295,7 @@ function scnBuild(){scnBox=document.createElement('div');scnBox.className='scn';
 const scnData=k=>Object.assign({},SCN_DEF[k],((S.scenes||{})[k])||{});
 function scnSocials(){const so=S.socials||{};return[['twitch',so.twitch],['x',so.x],['youtube',so.youtube],['tiktok',so.tiktok],['discord',so.discord]].filter(x=>x[1])}
 function paintScene(k){
-  const on=SCN_KEYS.includes(k);
+  const on=SCN_KEYS.includes(k)||k==='leaderboard';
   if(!on){if(scnBox){scnBox.classList.remove('on');scnCur=''}return}
   if(!scnBox)scnBuild();scnBox.classList.add('on');
   const d=scnData(k),logoU=img(S.brand&&S.brand.logo)||'/img/logo.png',ch=((S.twitch||{}).channel||'').trim().toLowerCase(),org=S.org||'KAELYX ESPORT';
@@ -305,7 +305,7 @@ function paintScene(k){
   const [o1,...o2]=org.split(' '),clock=`<span class="clock"><i></i><span data-clock></span></span>`;
   const soc=scnSocials().map(([n,h])=>`<div class="ssoc">${scnIcon(n,20)}${esc(h)}</div>`).join('');
   scnBox.classList.toggle('chatting',k==='chatting');
-  const hx=k==='chatting'?1600:1340;scnBox.querySelector('.bg > .halo').style.setProperty('--hx',hx+'px');scnSilk.focus&&scnSilk.focus(hx/1920,.5);
+  const hx=k==='chatting'?1600:k==='leaderboard'?960:1340;scnBox.querySelector('.bg > .halo').style.setProperty('--hx',hx+'px');scnSilk.focus&&scnSilk.focus(hx/1920,.5);
   if(k==='chatting'){const live=d.chat!==false,C=SCN_CAM,H=SCN_CHAT;
     scnHoles(scnBg,[scnCham(C.x,C.y,C.w,C.h),...(live?[]:[scnCham(H.x,H.y,H.w,H.h)])]);
     const chat=!live?'':ch?`<div class="panel"></div><iframe class="tw" src="https://www.twitch.tv/embed/${encodeURIComponent(ch)}/chat?parent=localhost&darkpopout" title="Chat"></iframe>`:`<div class="panel"></div><div class="chat-empty">Renseigne ta chaîne dans l'onglet Twitch pour afficher le chat ici.</div>`;
@@ -314,6 +314,8 @@ function paintScene(k){
      <div class="chat-cam" style="left:${C.x}px;top:${C.y}px;width:${C.w}px;height:${C.h}px">${scnFrame(C.w,C.h,56,{border:4})}<span class="tab" style="right:28px;bottom:-17px"><i></i>En direct</span></div>
      <div class="chat-box" style="left:${H.x}px;top:${H.y}px;width:${H.w}px;height:${H.h}px">${chat}${scnFrame(H.w,H.h,32,{brackets:false})}<span class="tab" style="left:22px;top:-17px">${scnIcon('twitch',16)}Chat</span></div>
      <div class="ssocials" style="position:absolute;left:${C.x}px;top:${C.y+C.h+44}px">${soc}</div>`;
+  }else if(k==='leaderboard'){scnHoles(scnBg,[]);
+    scnC.innerHTML=`<div class="top"><div class="claws"><i></i><i></i><i></i></div><span class="t-label">${esc(o1)} <em>${esc(o2.join(' '))}</em></span><i class="top-line"></i>${clock}</div><div class="fnbig"><div data-fnb></div></div>`;
   }else{scnHoles(scnBg,[]);
     scnC.innerHTML=`<div class="top"><div class="claws"><i></i><i></i><i></i></div><span class="t-label">${esc(o1)} <em>${esc(o2.join(' '))}</em></span><i class="top-line"></i>${clock}</div>
      <div class="mark"><div class="glow"></div>
@@ -370,19 +372,20 @@ function paintBoard(){const host=st.querySelector('[data-fnb]');
   rows.forEach((r,k)=>{let el=fnEls.get(r.i);
     if(!el){el=document.createElement('div');el.className='row';el.innerHTML='<span class="rk"></span><span class="nm"></span><span class="el"></span><span class="pt"></span><i class="plus"></i><i class="ar"></i>';el.style.transform=`translateY(${k*FRH}px)`;box.appendChild(el);fnEls.set(r.i,el)}
     seen.add(r.i);el.style.setProperty('--k',k);el.style.transform=`translateY(${k*FRH}px)`;
-    el.classList.toggle('top',k===0);el.classList.toggle('podium',k<3);el.classList.toggle('odd',k%2===1);
+    el.classList.toggle('lead',k===0);el.classList.toggle('podium',k<3);el.classList.toggle('odd',k%2===1);
     el.querySelector('.rk').textContent=k+1;el.querySelector('.nm').textContent=r.name;
     roll(el.querySelector('.el'),r.kills,600);roll(el.querySelector('.pt'),r.pts,900);
     const bf=fnPrevP[r.i];if(bf!==undefined&&r.pts>bf){el.querySelector('.plus').textContent='+'+(r.pts-bf);restartC(el,'gain')}
     const pr=fnPrevR[r.i];if(pr!==undefined&&pr!==k){el.classList.remove('up','down');void el.offsetWidth;el.classList.add(pr>k?'up':'down')}});
   for(const[i,el]of fnEls)if(!seen.has(i)){el.remove();fnEls.delete(i)}
+  const big=host.closest('.fnbig');if(big)big.style.setProperty('--sc',Math.min(2.1,820/(94+rows.length*FRH+4)).toFixed(3));
   fnPrevP=Object.fromEntries(rows.map(r=>[r.i,r.pts]));fnPrevR=Object.fromEntries(rows.map((r,k)=>[r.i,k]))}
 const st=document.getElementById('st');
 function paint(){
   if(!S||!S.match)return;
   if(route==='pov')paintPov();
-  paintBoard();
   paintScene(FIXED[route]||((route==='tout'||route==='scenes')?S.program:''));
+  paintBoard();
   alertSound();
   const L=layersFor();
   L.forEach(([k,f])=>{let el=st.querySelector(`[data-l="${k}"]`);if(!el){el=document.createElement('div');el.dataset.l=k;st.appendChild(el)}
