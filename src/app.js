@@ -113,7 +113,7 @@ const povBoxS=i=>`left:${pct(i.x,1920)};top:${pct(i.y,1080)};width:${pct(i.w,192
 const povSaveSoon=()=>{clearTimeout(povSaveT);povSaveT=setTimeout(push,120)};
 /* remet l'état des POV d'aplomb (joueurs identifiés, emplacements, mise en page en direct) */
 function povNormalize(){
-  S.players.forEach(p=>{if(!p.id)p.id=uid('p');const d={povOn:true,cat:'esport',role:'Joueur',game:'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};for(const k in d)if(p[k]===undefined)p[k]=d[k]});
+  S.players.forEach(p=>{if(!p.id)p.id=uid('p');const d={povOn:true,cat:'esport',lane:'top',role:'Joueur',game:'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};for(const k in d)if(p[k]===undefined)p[k]=d[k]});
   if(!Array.isArray(S.pov.layouts)||!S.pov.layouts.length)S.pov.layouts=POV_PRESETS();
   S.pov.layouts.forEach(l=>{l.items=(l.items||[]).filter(Boolean);l.items.forEach(i=>{if(!i.id)i.id=uid('i')})});
   if(!S.pov.layouts.some(l=>l.id===S.pov.layout))S.pov.layout=S.pov.layouts[0].id;
@@ -329,7 +329,7 @@ const IC={
 };
 const ico=k=>`<svg viewBox="0 0 24 24">${IC[k]||''}</svg>`;
 const NAV=[
- ['EN DIRECT',[['regie','Régie','radio'],['pov','POV','pov'],['scenes','Scènes','screen'],['lower','Lower third','lower'],['ticker','Ticker','arrow'],['score','Scoreboard','chart'],['alertes','Alertes & stinger','bolt'],['conducteur','Conducteur','list']]],
+ ['EN DIRECT',[['regie','Régie','radio'],['pov','POV','pov'],['scenes','Scènes','screen'],['lower','Lower third','lower'],['ticker','Ticker','arrow'],['score','Scoreboard','chart'],['alertes','Alertes & stinger','bolt']]],
  ['HABILLAGE',[['joueurs','Joueurs','users'],['casters','Casters','mic'],['infos','Infos & sponsors','star'],['notes','Notes casters','note'],['identite','Identité Kaelyx','badge']]],
  ['CONFIGURATION',[['twitch','Twitch','twitch'],['liens','Liens OBS','link'],['obs','Connexion OBS','plug'],['reglages','Réglages','gear'],['checklist','Check-list','check'],['guide','Guide','book']]]
 ];
@@ -398,7 +398,6 @@ P.regie=()=>{const left=S.check.items.filter(i=>!i.d).length;
  card('Comptes à rebours',cdRows(),LK('Scènes','scenes'))+
  card('Bandeaux & alertes',`${SW('layers.ticker','Ticker visible')}<span class="lbl mt">Alerte de test</span><div class="chips">${ALERTS.map(([k,l])=>B(l,'alert',`data-k="${k}"`,'sm')).join('')}</div>`)+
  card('Sponsors & objectif',spCard(),LK('Réglages','infos'))+
- card('Conducteur',rosNow()+`<div class="btns">${S.ros.idx<0?B('Démarrer','rosStart','','v sm'):B('Précédent','rosPrev','','sm')+B('Suivant','rosNext','','v sm')}</div>`,LK('Déroulé','conducteur'))+
  `</div>`};
 const povSlotSel=()=>{const n=povSlotCount(povLive()),opts=[['','— aucun —'],...povPl().map(p=>[p.id,p.name])];
   return`<div class="row pvsel">${Array.from({length:n},(_,s)=>SEL(s?`POV ${s+1}`:'POV 1 (en grand)',`pov.slots.${s}`,opts,'data-rb')).join('')}</div>`};
@@ -476,21 +475,25 @@ P.pov2=()=>card('Son & image des POV',`<div class="row">${SEL('Qui on entend','p
    <span class="mu" style="font-size:13px">${c?'twitch.tv/'+esc(c):'Twitch non renseigné'}</span><small>Le volume et la coupure s'appliquent sans recharger la vidéo</small></div>`}).join(''):'<p class="hint">Aucun joueur pour l\'instant.</p>'}
   <p class="hint" style="margin-top:12px"><b>Plafond garanti</b> : dans Streamlabs ou OBS, ajoute sur la source <b>/pov</b> le filtre audio <b>Limiteur</b> (seuil −6 dB par exemple). Aucun son des POV ne passera au-dessus, même sur un cri ou une explosion.</p>`,LK('Joueurs','joueurs'));
 const PCATS=[['esport','Esport'],['academique','Académique'],['grinder','Grinder']];
+const LANES=[['top','Top'],['jungle','Jungle'],['mid','Mid'],['adc','ADC'],['support','Support']];
+const isLol=p=>p.game==='League of Legends';
+const pgLol=()=>S.ui.pgame==='lol';
 const initials=n=>String(n||'?').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase()||'?';
 const thumb=p=>`<div class="thumb">${esc(initials(p.name))}${img(p.photo)?`<img src="${img(p.photo)}" alt="">`:''}</div>`;
-P.joueurs=()=>card('Nouveau joueur',`<form class="addp" data-form="add-player"><label class="fld"><span class="lbl">Pseudo</span><input name="pseudo" placeholder="Pseudo du joueur" required autocomplete="off"></label>
-  <label class="fld" style="flex:0 1 200px"><span class="lbl">Catégorie</span><select name="cat">${opt('esport',PCATS)}</select></label>
-  <label class="fld" style="flex:0 1 200px"><span class="lbl">Jeu</span><select name="game"><option>Fortnite</option><option>League of Legends</option><option value="">Autre</option></select></label>
-  <button class="btn v xl" type="submit">Créer l'overlay</button></form>`)+
- (S.players.length?'':`<div class="empty"><b>Aucun joueur pour l'instant</b><span>Écris un pseudo ci-dessus puis clique sur « Créer l'overlay ». Il apparaîtra aussi dans les POV, le lower third et la régie.</span></div>`)+
- PCATS.map(([ck,cl])=>{const list=S.players.map((p,i)=>[p,i]).filter(([p])=>(p.cat||'esport')===ck);
-   return`<div class="pcat"><h2>${cl}</h2><span>${list.length} joueur${list.length>1?'s':''}</span></div>`+(list.length?list.map(([p,i])=>pCard(p,i)).join(''):`<p class="hint pcat-empty">Aucun joueur dans cette catégorie.</p>`)}).join('');
+P.joueurs=()=>{const lol=pgLol(),cats=lol?LANES:PCATS,key=lol?'lane':'cat',def=cats[0][0],mine=S.players.map((p,i)=>[p,i]).filter(([p])=>isLol(p)===lol);
+ return card('Jeu',`<div class="gsw">${[['fortnite','Fortnite'],['lol','League of Legends']].map(([k,l])=>`<button class="gsb ${(k==='lol')===lol?'on':''}" data-act="pgame" data-g="${k}">${l}<span>${S.players.filter(p=>isLol(p)===(k==='lol')).length} joueur(s)</span></button>`).join('')}</div>`)+
+  card('Nouveau joueur '+(lol?'League of Legends':'Fortnite'),`<form class="addp" data-form="add-player"><label class="fld"><span class="lbl">Pseudo</span><input name="pseudo" placeholder="Pseudo du joueur" required autocomplete="off"></label>
+   <label class="fld" style="flex:0 1 220px"><span class="lbl">${lol?'Poste':'Catégorie'}</span><select name="cat">${opt(def,cats)}</select></label>
+   <button class="btn v xl" type="submit">Créer l'overlay</button></form>`)+
+  (mine.length?'':`<div class="empty"><b>Aucun joueur ${lol?'League of Legends':'Fortnite'} pour l'instant</b><span>Écris un pseudo ci-dessus puis clique sur « Créer l'overlay ». Il apparaîtra aussi dans les POV, le lower third et la régie.</span></div>`)+
+  (mine.length?cats.map(([ck,cl])=>{const list=mine.filter(([p])=>(p[key]||def)===ck);
+    return`<div class="pcat"><h2>${cl}</h2><span>${list.length} joueur${list.length>1?'s':''}</span></div>`+(list.length?list.map(([p,i])=>pCard(p,i)).join(''):`<p class="hint pcat-empty">Aucun joueur ${lol?'à ce poste':'dans cette catégorie'}.</p>`)}).join(''):'')};
 const pCard=(p,i)=>{const c=twChan(p.twitch),route='p/'+p.id;return`<section class="card pcard ${pvRoute===route?'act':''} ${p.povOn===false?'povoff':''}" data-drop-photo="${i}">
   <header class="phd">${thumb(p)}<div class="grow"><h2>${esc(p.name)}${p.povOn===false?'<span class="offtag">Hors POV</span>':''}</h2><code>${url(route)}</code></div>
    <div class="cr">${B('Photo…','photoUp',`data-i="${i}" title="Ou glisse une image sur la carte"`,'sm')}${B('Aperçu','pvSet',`data-r="${route}"`,'sm o')}${B('Copier l\'URL','copy',`data-u="${url(route)}"`,'sm o')}${p.photo?B('Retirer la photo','photoDel',`data-i="${i}"`,'sm o'):''}
    <button class="x" data-act="del" data-p="players" data-i="${i}" aria-label="Supprimer ${esc(p.name)}">✕</button></div></header>
-  <div class="row">${F('Pseudo affiché',`players.${i}.name`,'data-rb')}${SEL('Catégorie',`players.${i}.cat`,PCATS,'data-rb')}${F('Rôle',`players.${i}.role`,'placeholder="Joueur, Coach, Caster…"')}
-   ${SEL('Jeu',`players.${i}.game`,[['Fortnite','Fortnite'],['League of Legends','League of Legends'],['','Autre / aucun']])}
+  <div class="row">${F('Pseudo affiché',`players.${i}.name`,'data-rb')}${isLol(p)?SEL('Poste',`players.${i}.lane`,LANES,'data-rb'):SEL('Catégorie',`players.${i}.cat`,PCATS,'data-rb')}${F('Rôle',`players.${i}.role`,'placeholder="Joueur, Coach, Caster…"')}
+   ${SEL('Jeu',`players.${i}.game`,[['Fortnite','Fortnite'],['League of Legends','League of Legends']],'data-rb')}
    <label class="fld"><span class="lbl">Twitch</span><span class="twin"><span>twitch.tv/</span><input data-b="players.${i}.twitch" data-twp value="${esc(c||p.twitch)}" placeholder="pseudo_twitch" aria-label="Twitch de ${esc(p.name)}"></span></label>
    ${F('X',`players.${i}.x`,'placeholder="@compte"')}
    ${SEL('Position cam',`players.${i}.camPos`,[['bl','Bas gauche'],['br','Bas droite'],['tl','Haut gauche'],['tr','Haut droite']])}
@@ -568,6 +571,7 @@ function nav(){const pg=S.ui.page,u=img(S.brand.logo);
   setTimeout(twPaint);const sb=$('nav');if(!navReady){sb.querySelectorAll('.ni').forEach((n,i)=>n.style.setProperty('--i',i));setTimeout(()=>{navReady=true;sb.classList.add('ready')},900)}else sb.classList.add('ready')}
 function render(){
   if(S.ui.page==='classement')S.ui.page='score';
+  if(S.ui.page==='conducteur')S.ui.page='regie';
   const pg=PAGES[S.ui.page]?S.ui.page:'regie',m=PAGES[pg];
   nav();
   const y=$('main').scrollTop;
@@ -661,6 +665,7 @@ const ACT={
   copy:d=>{api.copy(d.u);toast('Lien copié')},
   open:d=>api.open(d.u),
   pvSet:d=>{pvRoute=d.r;refresh()},
+  pgame:d=>{S.ui.pgame=d.g;push();render()},
   spShot:d=>{const i=+d.i,s=S.sponsors.items[i];if(!s)return;const live=spLive();
     if(live&&live.i===i){commit(S=>S.sponsors.shot=null,true);toast(s.name+' retiré');return}
     const dur=Math.max(2,Math.min(60,Number(S.sponsors.shotDur)||8));commit(S=>S.sponsors.shot={i,until:Date.now()+dur*1000,t:Date.now()},true);toast(s.name+' à l\'écran pendant '+dur+' s');
@@ -701,7 +706,7 @@ document.addEventListener('change',e=>{const el=e.target;
 function setPhoto(i,file){readImg(file,400,u=>{commit(S=>S.players[i].photo=u,true);toast('Photo ajoutée')})}
 document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form!=='add-player')return;e.preventDefault();
   const pseudo=f.pseudo.value.trim();if(!pseudo)return;
-  commit(S=>{const p={id:uid('p'),povOn:true,name:pseudo,cat:f.cat.value||'esport',role:'Joueur',game:f.game.value,twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};S.players.push(p);if(!S.pov.slots.includes(p.id)){const k=S.pov.slots.indexOf('');if(k>=0)S.pov.slots[k]=p.id;else if(S.pov.slots.length<8)S.pov.slots.push(p.id)}},true);
+  commit(S=>{const lol=pgLol(),p={id:uid('p'),povOn:true,name:pseudo,cat:lol?'esport':(f.cat.value||'esport'),lane:lol?(f.cat.value||'top'):'top',role:'Joueur',game:lol?'League of Legends':'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};S.players.push(p);if(!S.pov.slots.includes(p.id)){const k=S.pov.slots.indexOf('');if(k>=0)S.pov.slots[k]=p.id;else if(S.pov.slots.length<8)S.pov.slots.push(p.id)}},true);
   toast(`Overlay de ${pseudo} créé`)});
 document.addEventListener('dragover',e=>{if(e.target.closest('[data-drop-photo]')){e.preventDefault();e.target.closest('[data-drop-photo]').classList.add('drop')}});
 document.addEventListener('dragleave',e=>{const c=e.target.closest('[data-drop-photo]');if(c)c.classList.remove('drop')});
