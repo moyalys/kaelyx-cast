@@ -436,3 +436,14 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 .li.tk.dragging{opacity:.35}
 .li.tk.ov-a::before,.li.tk.ov-b::after{content:"";position:absolute;left:0;right:0;height:3px;background:var(--v);box-shadow:0 0 10px var(--v)}
 .li.tk.ov-a::before{top:-7px}.li.tk.ov-b::after{bottom:-7px}
+
+/* Classement Fortnite façon V1 */
+.fnt{width:100%;border-collapse:separate;border-spacing:0 6px}
+.fnt th{font:700 11px/1 Inter,system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--mu);text-align:left;padding:0 8px 4px}
+.fnt td{padding:0 8px;vertical-align:middle}
+.fnt td.rk{width:36px;font:italic 800 26px/1 var(--f);color:var(--ink);text-align:center}
+.fnt tr:first-child td.rk{color:var(--vl)}
+.fnt td:nth-child(2){width:34%}.fnt td:last-child{width:50px;text-align:right}
+.stp{display:flex;align-items:center;gap:8px}.stp input{width:72px;text-align:center}
+.stp input::-webkit-inner-spin-button{display:none}
+.fnt td:nth-child(2) input{text-align:left;width:100%}

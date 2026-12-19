@@ -7,10 +7,8 @@ const mmss=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000),h=Math.floor(s/360
 let S=null;
 
 function placeMap(){const m={};String(S.fn.place).split(',').forEach(x=>{const[a,b]=x.split(':').map(Number);if(a)m[a]=b||0});return m}
-function fnRank(){const pm=placeMap(),k=Number(S.fn.kill)||0;
-  return S.fn.teams.map((t,i)=>{let pts=0,kills=0,wins=0;(t.res||[]).slice(0,S.fn.games).forEach(r=>{const p=Number(r.p)||0,kk=Number(r.k)||0;if(p)pts+=pm[p]||0;if(p===1)wins++;pts+=kk*k;kills+=kk});return{i,name:t.name,pts,kills,wins}})
-  .sort((a,b)=>b.pts-a.pts||b.wins-a.wins||b.kills-a.kills)}
-function fnPlayed(){let g=0;S.fn.teams.forEach(t=>(t.res||[]).forEach((r,j)=>{if(Number(r.p)&&j+1>g)g=j+1}));return Math.min(g,S.fn.games)}
+function fnRank(){return(S.fn.rows||[]).map((r,i)=>({i,name:r.name||'',pts:Number(r.points)||0,kills:Number(r.elims)||0,wins:0})).sort((a,b)=>b.pts-a.pts||b.kills-a.kills)}
+function fnPlayed(){return Math.min(Number(S.match.gameNo)||0,Number(S.fn.games)||0)}
 
 function logo(t,px){const u=img(t.logo);return u?`<div class="lg im" style="width:${px}px;height:${px}px"><img src="${u}" alt=""></div>`:`<div class="lg" style="--c:${col(t.color)};width:${px*1.15}px;height:${px}px;font-size:${Math.round(px*.38)}px">${esc(t.tag)}</div>`}
 function brandMark(){const u=img(S.brand.logo)||'/img/logo.png';return`<div class="bm"><img src="${u}" alt="Kaelyx"><span>KAELYX ESPORT</span></div>`}
@@ -42,8 +40,7 @@ function lSc(){const m=S.match;if(!S.layers.score||m.game==='fortnite')return'';
   const side=t=>m.game==='lol'?`<small class="${t.side}">${t.side==='blue'?'Côté bleu':'Côté rouge'}</small>`:`<small>${esc(t.name)}</small>`;
   const T=(t,c)=>`<div class="sb-t ${c}" style="--c:${col(t.color)}">${logo(t,60)}<div class="sb-n"><b>${esc(t.tag)}</b>${side(t)}</div><div class="sb-s">${t.score}${pips(t.score)}</div></div>`;
   return`<div class="sb">${T(m.teams[0],'a')}<div class="sb-m"><span>${esc(m.event)}</span><b>Game ${m.gameNo} · BO${m.format}</b></div>${T(m.teams[1],'b')}</div>`}
-function lFn(){if(!S.layers.score||S.match.game!=='fortnite')return'';
-  return`<div class="fm"><h4>Classement<small>Game ${S.match.gameNo}/${S.fn.games}</small></h4>${fnRank().slice(0,5).map((t,n)=>`<div><i>${n+1}</i><span>${esc(t.name)}</span><b>${t.pts}</b></div>`).join('')}</div>`}
+function lFn(){if(!S.layers.score||S.match.game!=='fortnite')return'';return'<div data-fnb></div>'}
 function lLt(){if(!S.layers.lower)return'';return`<div class="lt" data-k="${S.lower.n||0}"><i></i><div><b>${esc(S.lower.title)}</b>${S.lower.sub?`<span>${esc(S.lower.sub)}</span>`:''}</div></div>`}
 function lCs(){if(!S.layers.casters)return'';return`<div class="cs">${S.casters.filter(c=>c.name).map(c=>`<div><b>${esc(c.name)}</b><span>${esc(c.handle)}</span></div>`).join('')}</div>`}
 function lTk(){const it=S.ticker.items.filter(Boolean);if(!S.layers.ticker||!it.length)return'';
@@ -355,10 +352,36 @@ function scnCount(force){const box=scnBox&&scnBox.querySelector('[data-count]');
     box.innerHTML=`<div class="scd">${grp(mm,'MIN')}<span class="colon"><i></i><i></i></span>${grp(ss,'SEC')}</div><div class="cd-bar"><i style="width:${pct}%"></i></div>`;return}
   const now=mm+ss;box.querySelectorAll('.digit').forEach((d,i)=>scnSetDigit(d,now[i]));box.querySelector('.cd-bar i').style.width=pct+'%'}
 setInterval(()=>{if(scnCur&&S){scnCount();scnClock()}},1000);
+
+/* ---------- Classement Fortnite (comme la V1) ---------- */
+const FRH=48;let fnBox=null,fnEls=new Map(),fnPrevP={},fnPrevR={};
+const restartC=(el,c)=>{el.classList.remove(c);void el.offsetWidth;el.classList.add(c)};
+function roll(el,to,ms=900){if(!el)return;to=Number(to)||0;const from=Number(el.dataset.v??0);el.dataset.v=to;cancelAnimationFrame(el._roll);
+  if(from===to){el.textContent=to;return}const t0=performance.now(),step=n=>{const k=Math.min(1,(n-t0)/ms),e=1-Math.pow(1-k,3);el.textContent=Math.round(from+(to-from)*e);if(k<1)el._roll=requestAnimationFrame(step)};el._roll=requestAnimationFrame(step)}
+function paintBoard(){const host=st.querySelector('[data-fnb]');
+  if(!host){fnBox=null;return}
+  if(host.firstElementChild!==fnBox||!fnBox){host.innerHTML=`<div class="fnboard kx-neon-box in" style="--nd:9s"><div class="b-head"><div class="b-ev"><img src="${img(S.brand&&S.brand.logo)||'/img/logo.png'}" alt=""><b data-ev></b></div>
+     <div class="b-game"><small>GAME</small><span><i data-g style="font-style:normal"></i>/<i data-gs style="font-style:normal"></i></span></div></div>
+     <div class="b-cols"><span style="text-align:center">#</span><span>Équipe</span><span>Élim</span><span>Pts</span></div><div class="rows" data-rows></div><div class="b-foot"></div></div>`;
+    fnBox=host.firstElementChild;fnEls=new Map();fnPrevP={};fnPrevR={}}
+  fnBox.querySelector('[data-ev]').textContent=S.match.event||'';
+  roll(fnBox.querySelector('[data-g]'),S.match.gameNo,500);fnBox.querySelector('[data-gs]').textContent=Number(S.fn.games)||0;
+  const rows=fnRank(),box=fnBox.querySelector('[data-rows]');box.style.setProperty('--n',rows.length);const seen=new Set();
+  rows.forEach((r,k)=>{let el=fnEls.get(r.i);
+    if(!el){el=document.createElement('div');el.className='row';el.innerHTML='<span class="rk"></span><span class="nm"></span><span class="el"></span><span class="pt"></span><i class="plus"></i><i class="ar"></i>';el.style.transform=`translateY(${k*FRH}px)`;box.appendChild(el);fnEls.set(r.i,el)}
+    seen.add(r.i);el.style.setProperty('--k',k);el.style.transform=`translateY(${k*FRH}px)`;
+    el.classList.toggle('top',k===0);el.classList.toggle('podium',k<3);el.classList.toggle('odd',k%2===1);
+    el.querySelector('.rk').textContent=k+1;el.querySelector('.nm').textContent=r.name;
+    roll(el.querySelector('.el'),r.kills,600);roll(el.querySelector('.pt'),r.pts,900);
+    const bf=fnPrevP[r.i];if(bf!==undefined&&r.pts>bf){el.querySelector('.plus').textContent='+'+(r.pts-bf);restartC(el,'gain')}
+    const pr=fnPrevR[r.i];if(pr!==undefined&&pr!==k){el.classList.remove('up','down');void el.offsetWidth;el.classList.add(pr>k?'up':'down')}});
+  for(const[i,el]of fnEls)if(!seen.has(i)){el.remove();fnEls.delete(i)}
+  fnPrevP=Object.fromEntries(rows.map(r=>[r.i,r.pts]));fnPrevR=Object.fromEntries(rows.map((r,k)=>[r.i,k]))}
 const st=document.getElementById('st');
 function paint(){
   if(!S||!S.match)return;
   if(route==='pov')paintPov();
+  paintBoard();
   paintScene(FIXED[route]||((route==='tout'||route==='scenes')?S.program:''));
   alertSound();
   const L=layersFor();

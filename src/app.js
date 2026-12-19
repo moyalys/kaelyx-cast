@@ -28,7 +28,7 @@ const DEF={
   twitch:{channel:'',clientId:'',alerts:{follow:true,sub:true,gift:true,bits:true,raid:true}},
   check:{items:[{t:'Sources navigateur ajoutées dans OBS et visibles',d:false},{t:'Micros et retours des casters testés',d:false},{t:'Équipes, joueurs et chaînes Twitch des POV renseignés',d:false}]},
   brand:{logo:''},
-  fn:{kill:1,place:'1:10,2:7,3:5,4:4,5:3,6:2,7:1,8:1',games:3,teams:fnSample.map(([n,r])=>({name:n,res:r.map(([p,k])=>({p,k}))}))},
+  fn:{rows:[{name:'Kaelyx Esport',elims:12,points:48},{name:'Équipe Nova',elims:9,points:41},{name:'Équipe Orion',elims:7,points:35},{name:'Équipe Vortex',elims:5,points:30},{name:'Équipe Helix',elims:4,points:22}],games:6,kill:1,place:'1:10,2:7,3:5,4:4,5:3,6:2,7:1,8:1',games:3,teams:fnSample.map(([n,r])=>({name:n,res:r.map(([p,k])=>({p,k}))}))},
   ros:{items:[{t:'Ouverture & présentation',d:5},{t:'Draft game 1',d:8},{t:'Game 1',d:35},{t:'Pause & analyse',d:10},{t:'Game 2',d:35},{t:'Interview & clôture',d:7}],idx:-1,start:0},
   notes:{a:'',b:'',g:''},
   obs:{host:'127.0.0.1',port:4455,pass:'',auto:true,map:{}},
@@ -59,7 +59,8 @@ let tT;function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on'
 
 /* ---------- Fortnite ---------- */
 function placeMap(){const m={};String(S.fn.place).split(',').forEach(x=>{const[a,b]=x.split(':').map(Number);if(a)m[a]=b||0});return m}
-function fnRank(){const pm=placeMap(),k=Number(S.fn.kill)||0;
+function fnRank(){return(S.fn.rows||[]).map((r,i)=>({i,name:r.name||'',pts:Number(r.points)||0,kills:Number(r.elims)||0,wins:0})).sort((a,b)=>b.pts-a.pts||b.kills-a.kills)}
+function fnRankOld(){const pm=placeMap(),k=Number(S.fn.kill)||0;
   return S.fn.teams.map((t,i)=>{let pts=0,kills=0,wins=0;(t.res||[]).slice(0,S.fn.games).forEach(r=>{const p=Number(r.p)||0,kk=Number(r.k)||0;if(p)pts+=pm[p]||0;if(p===1)wins++;pts+=kk*k;kills+=kk});return{i,name:t.name,pts,kills,wins}})
   .sort((a,b)=>b.pts-a.pts||b.wins-a.wins||b.kills-a.kills)}
 
@@ -112,7 +113,8 @@ const pct=(v,t)=>(v/t*100)+'%';
 const povBoxS=i=>`left:${pct(i.x,1920)};top:${pct(i.y,1080)};width:${pct(i.w,1920)};height:${pct(i.h,1080)}`;
 const povSaveSoon=()=>{clearTimeout(povSaveT);povSaveT=setTimeout(push,120)};
 /* remet l'état des POV d'aplomb (joueurs identifiés, emplacements, mise en page en direct) */
-function povNormalize(){
+function fnNormalize(){const f=S.fn;if(!Array.isArray(f.rows)){f.rows=(f.teams||[]).length?fnRankOld().map(t=>({name:t.name,elims:t.kills,points:t.pts})):[]}}
+function povNormalize(){fnNormalize();
   S.players.forEach(p=>{if(!p.id)p.id=uid('p');const d={povOn:true,cat:'esport',lane:'top',role:'Joueur',game:'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};for(const k in d)if(p[k]===undefined)p[k]=d[k]});
   if(!Array.isArray(S.pov.layouts)||!S.pov.layouts.length)S.pov.layouts=POV_PRESETS();
   S.pov.layouts.forEach(l=>{l.items=(l.items||[]).filter(Boolean);l.items.forEach(i=>{if(!i.id)i.id=uid('i')})});
@@ -437,10 +439,14 @@ P.ticker=()=>card('Messages',`<div class="row" style="max-width:300px">${F('Vite
   <div class="tkl">${S.ticker.items.map((t,i)=>`<div class="li one tk" data-tk="${i}"><button class="grip" draggable="true" data-tkg="${i}" aria-label="Déplacer le message ${i+1} (flèches haut et bas)" title="Glisser pour déplacer">${'<i></i>'.repeat(6)}</button><input data-b="ticker.items.${i}" value="${esc(t)}" aria-label="Message ${i+1}"><span style="display:flex;gap:10px">${X('ticker.items',i)}</span></div>`).join('')}</div>
   <div class="btns">${B('Ajouter un message','add','data-p="ticker.items"','o')}</div>`,SW('layers.ticker','Affiché'));
 
+const fnStep=(p,l)=>{const v=Number(getP(S,p))||0;return`<div class="stp">${B('−','step',`data-p="${p}" data-d="-1" aria-label="Moins ${l}"`,'ic')}<input type="number" min="0" data-num data-b="${p}" value="${v}" aria-label="${l}">${B('+','step',`data-p="${p}" data-d="1" aria-label="Plus ${l}"`,'ic v')}</div>`};
+const fnTable=()=>{const r=S.fn.rows;return card('Classement',(r.length?'':`<div class="empty"><b>Classement vide</b><span>Ajoute une ligne par équipe ou par joueur, puis utilise les boutons + pour compter les élims et les points.</span></div>`)+
+  (r.length?`<table class="fnt"><thead><tr><th></th><th>Équipe / joueur</th><th>Élims</th><th>Points</th><th></th></tr></thead><tbody>${r.map((x,i)=>`<tr><td class="rk">${i+1}</td><td><input data-b="fn.rows.${i}.name" value="${esc(x.name)}" aria-label="Nom ligne ${i+1}"></td><td>${fnStep(`fn.rows.${i}.elims`,'une élim')}</td><td>${fnStep(`fn.rows.${i}.points`,'un point')}</td><td>${X('fn.rows',i)}</td></tr>`).join('')}</tbody></table>`:'')+
+  `<div class="btns" style="margin-top:14px">${B('Ajouter une ligne','fnAdd','','v')}${B('Trier par points','fnSort')}${B('Remettre à zéro','fnZero')}</div>`)};
 P.score=()=>{const m=S.match;if(m.game!=='fortnite'&&m.game!=='lol')m.game='lol';
   return card('Match',`<div class="row" style="max-width:420px">${SEL('Jeu','match.game',[['fortnite','Fortnite'],['lol','League of Legends']],'data-rb')}</div>`,SW('layers.score','Affiché'))+
   (m.game==='fortnite'
-   ?card('Compétition',`<div class="row">${F('Compétition','match.event')}${F('Phase / tour','match.round')}${F('Game en cours','match.gameNo','type="number" min="1" data-num')}${F('Nombre de games','fn.games','type="number" min="1" max="12" data-num data-rb')}</div><p class="hint">Le scoreboard affiche le <b>top 5 du classement</b>, calculé avec le barème et les résultats ci-dessous.</p>`)+P.classement()
+   ?card('Compétition',`<div class="row r3">${F('Événement','match.event')}${F('Game en cours','match.gameNo','type="number" min="0" data-num')}${F('Nombre de games','fn.games','type="number" min="1" data-num')}</div>`)+fnTable()
    :card('Infos du match',`<div class="row">${F('Compétition','match.event')}${F('Phase / tour','match.round')}${SEL('Format','match.format',[[1,'BO1'],[3,'BO3'],[5,'BO5']],'data-num')}${F('Game en cours','match.gameNo','type="number" min="1" data-num')}</div>`)+
   card('Écran Victoire',`<div class="row" style="max-width:420px">${SEL('Vainqueur affiché','winner',S.match.teams.map((t,i)=>[i,t.name]),'data-num')}</div>`)+
   card('Équipes',`<div class="teams">${m.teams.map((t,i)=>`<div class="team" style="--c:${col(t.color)}"><h3><span class="lgp">${img(t.logo)?`<img src="${img(t.logo)}" alt="">`:esc(t.tag)}</span>Équipe ${i?'B':'A'}</h3>
@@ -668,6 +674,10 @@ const ACT={
   open:d=>api.open(d.u),
   pvSet:d=>{pvRoute=d.r;refresh()},
   scnReset:d=>{commit(S=>S.scenes[d.k]=JSON.parse(JSON.stringify(SCN_DEFS[d.k])),true);toast('Scène réinitialisée')},
+  step:d=>{commit(S=>setP(S,d.p,Math.max(0,(Number(getP(S,d.p))||0)+Number(d.d))),true)},
+  fnAdd:()=>{commit(S=>S.fn.rows.push({name:'',elims:0,points:0}),true);setTimeout(()=>{const l=[...document.querySelectorAll('input[data-b^="fn.rows."][data-b$=".name"]')].pop();l&&l.focus()},40)},
+  fnSort:()=>{commit(S=>S.fn.rows.sort((a,b)=>(b.points-a.points)||(b.elims-a.elims)),true);toast('Classement trié')},
+  fnZero:()=>{commit(S=>S.fn.rows.forEach(r=>{r.elims=0;r.points=0}),true);toast('Élims et points remis à zéro')},
   pgame:d=>{S.ui.pgame=d.g;push();render()},
   spShot:d=>{const i=+d.i,s=S.sponsors.items[i];if(!s)return;const live=spLive();
     if(live&&live.i===i){commit(S=>S.sponsors.shot=null,true);toast(s.name+' retiré');return}
