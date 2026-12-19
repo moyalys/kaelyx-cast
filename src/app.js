@@ -343,7 +343,7 @@ const PAGES={
  infos:{k:'Habillage',t:'Infos & sponsors',d:'Logos des sponsors en rotation et barre d\'objectif du stream.',r:'sponsors'},
  twitch:{k:'Configuration',t:'Twitch',d:'Les alertes de votre chaîne arrivent toutes seules à l\'écran : follow, sub, subs offerts, bits et raid.',r:'alertes'},
  checklist:{k:'Configuration',t:'Check-list',d:'Les points à vérifier avant chaque live.',r:'tout'},
- scenes:{k:'En direct',t:'Scènes',d:'Les écrans plein format du live. Associez chaque scène à une scène OBS pour basculer les deux en un clic.',r:'scenes'},
+ scenes:{k:'Écrans plein format',t:'Scènes',d:'',r:'starting'},
  lower:{k:'En direct',t:'Lower third',d:'Le bandeau en bas à gauche avec le nom d\'un joueur ou d\'un caster.',r:'lower-third'},
  ticker:{k:'En direct',t:'Ticker',d:'Le bandeau défilant en bas de l\'écran.',r:'ticker'},
  score:{k:'En direct',t:'Scoreboard',d:'Choisis le jeu : les réglages du match s\'adaptent (équipes et score pour League of Legends, classement par points pour Fortnite).',r:()=>S.match.game==='fortnite'?'classement':'scoreboard'},
@@ -419,15 +419,15 @@ const MVF={};let spT=0;
 function mvMount(){document.querySelectorAll('[data-mvf]').forEach(s=>{const r=s.dataset.mvf;let f=MVF[r];
   if(!f){f=document.createElement('iframe');f.addEventListener('load',()=>setTimeout(mvPost,50));f.src=url(r)+'?apercu&mv';f.title=r;f.tabIndex=-1;f.setAttribute('aria-hidden','true');MVF[r]=f}
   if(f.parentNode!==s)s.appendChild(f)})}
-P.scenes=()=>card('Scènes',`<p class="hint">Cliquez une scène pour la mettre à l'antenne (touches <b>1</b> à <b>8</b>).${OBS.ok?' Si une scène OBS est associée, OBS bascule aussi.':' Connectez OBS pour associer vos scènes OBS.'}</p>${sceneTiles()}`)+
-  card('Association avec OBS',`<table><thead><tr><th>Scène Kaelyx</th><th>Source dédiée</th><th>Scène OBS associée</th></tr></thead><tbody>${SCENES.map(([k,l,,r])=>`<tr><td><b class="mu" style="color:var(--ink)">${l}</b></td><td style="text-align:left"><code style="font:12.5px Consolas,monospace;color:#e0c6f2">${url(r)}</code></td><td>${OBS.ok?`<select data-b="obs.map.${k}" aria-label="Scène OBS">${opt(S.obs.map[k]||'',[['','Aucune'],...OBS.scenes.map(n=>[n,n])])}</select>`:`<input data-b="obs.map.${k}" value="${esc(S.obs.map[k]||'')}" placeholder="Nom de la scène OBS" aria-label="Scène OBS">`}</td></tr>`).join('')}</tbody></table>`)+
-  [['starting','Starting soon','starting'],['pause','BRB / pause','pause'],['tech','Difficultés techniques','technique'],['ending','Fin de stream','fin'],['chatting','Just chatting','chatting']].map(([k,l,r])=>card(l,`<code class="scu">${url(r)}</code>
-   <div class="row">${F('Petit titre',`scenes.${k}.kicker`)}${F('Titre',`scenes.${k}.title`)}${k!=='chatting'?F('Sous-titre',`scenes.${k}.subtitle`,'placeholder="Optionnel"')+F('À suivre',`scenes.${k}.next`,'placeholder="ex. Scrim FNCS · 21h"'):''}</div>
-   ${k!=='chatting'?`<div class="cdl"><span class="lbl" style="margin:0">Compte à rebours</span><span class="cd big" data-k="${k}">--:--</span>${[2,5,10,15].map(m=>B(m+' min','cdQuick',`data-k="${k}" data-m="${m}"`,'sm v2')).join('')}${B('+1 min','cdAdd',`data-k="${k}"`,'sm')}${B('Stop','cdClear',`data-k="${k}"`,'sm')}</div>`
-   :`<div class="btns">${SW('scenes.chatting.chat','Chat Twitch intégré')}</div>${S.scenes.chatting.chat!==false&&!S.twitch.channel?'<p class="hint" style="margin-top:8px">Aucune chaîne réglée dans l\'onglet Twitch : le cadre du chat restera vide.</p>':'<p class="hint" style="margin-top:8px">Le cadre de la cam est transparent : place ta source webcam dessous dans Streamlabs.'+(S.scenes.chatting.chat===false?' Le cadre du chat aussi.':'')+'</p>'}`}`,
-   `<div class="cr">${B('À l\'antenne','scene',`data-s="${k}"`,'sm '+(S.program===k?'on':'v'))}${B('Aperçu','pvSet',`data-r="${r}"`,'sm o')}${B('Copier l\'URL','copy',`data-u="${url(r)}"`,'sm o')}</div>`)).join('')+
-  card('Réseaux affichés sur les scènes',`<div class="row">${F('Twitch','socials.twitch')}${F('X','socials.x')}${F('YouTube','socials.youtube')}${F('TikTok','socials.tiktok')}${F('Discord','socials.discord')}</div><p class="hint">Laisse une case vide pour ne pas afficher ce réseau.</p>`)+
-  (S.match.game==='fortnite'?'':card('Écran Victoire',`<div class="row" style="max-width:420px">${SEL('Vainqueur affiché','winner',S.match.teams.map((t,i)=>[i,t.name]),'data-num')}</div>`));
+const SCN_LIST=[['starting','Starting soon','starting'],['pause','BRB / pause','pause'],['ending','Fin de stream','fin'],['tech','Difficultés techniques','technique'],['chatting','Just chatting','chatting']];
+const SCN_DEFS={starting:{kicker:'Le live commence',title:'Starting soon',subtitle:'',next:''},pause:{kicker:'Petite pause',title:'On revient',subtitle:'',next:''},ending:{kicker:"Merci d'avoir suivi",title:'Stream terminé',subtitle:'',next:''},tech:{kicker:'Problème technique',title:'On règle ça',subtitle:'',next:''},chatting:{kicker:'En direct',title:'Just chatting',chat:true}};
+P.scenes=()=>SCN_LIST.map(([k,l,r])=>card(l,
+   (k!=='chatting'?`<div class="row r3">${F('Petit titre',`scenes.${k}.kicker`)}${F('Titre',`scenes.${k}.title`)}${F('Sous-titre',`scenes.${k}.subtitle`,'placeholder="Optionnel"')}</div>
+   <div class="row r3">${F('À suivre',`scenes.${k}.next`,'placeholder="ex. Scrim FNCS · 21h"')}</div>
+   <div class="cdl"><span class="lbl" style="margin:0">Compte à rebours</span><span class="cd big" data-k="${k}">-:-</span>${[2,5,10,15].map(m=>B(m+' min','cdQuick',`data-k="${k}" data-m="${m}"`,'v')).join('')}${B('+1 min','cdAdd',`data-k="${k}"`)}${B('Stop','cdClear',`data-k="${k}"`)}</div>`
+   :`<div class="row r3">${F('Petit titre',`scenes.${k}.kicker`)}${F('Titre',`scenes.${k}.title`)}</div><div class="btns" style="margin-top:6px">${SW('scenes.chatting.chat','Chat Twitch intégré')}</div>${S.scenes.chatting.chat!==false&&!S.twitch.channel?'<p class="hint" style="margin-top:10px">Aucune chaîne Twitch réglée : le cadre du chat restera vide. Renseigne-la dans l\'onglet Twitch.</p>':'<p class="hint" style="margin-top:10px">Le cadre de la cam est transparent : place ta source webcam dessous dans Streamlabs.'+(S.scenes.chatting.chat===false?' Le cadre du chat aussi.':'')+'</p>'}`),
+   `<button class="btn sm rstb" data-act="scnReset" data-k="${k}">${ico('reset')}Réinitialiser</button>${B('Aperçu','pvSet',`data-r="${r}"`,'')}${B('Copier l\'URL','copy',`data-u="${url(r)}"`,'')}`,
+   'scc'+(pvRoute===r||(!pvRoute&&S.program===k)?' act':'')).replace(/<h2>(.*?)<\/h2>/,(_,t)=>`<h2><span>${t}</span><code class="scu">${url(r)}</code></h2>`)).join('');
 
 const ltOn=n=>S.layers.lower&&S.lower.title===n;
 P.lower=()=>card('Remplir et afficher',`<span class="lbl">Joueurs</span><div class="chips">${S.players.map((p,i)=>B(esc(p.name),'playerLower',`data-i="${i}"`,'sm '+(ltOn(p.name)?'on':''))).join('')||'<span class="mu">Aucun joueur</span>'}</div><span class="lbl mt">Casters</span><div class="chips">${S.casters.map((c,i)=>B(esc(c.name),'casterLower',`data-i="${i}"`,'sm '+(ltOn(c.name)?'on':''))).join('')}</div><p class="hint" style="margin-top:14px">Un clic affiche le bandeau, un 2e clic sur le même nom le masque.</p>`);
@@ -441,6 +441,7 @@ P.score=()=>{const m=S.match;if(m.game!=='fortnite'&&m.game!=='lol')m.game='lol'
   (m.game==='fortnite'
    ?card('Compétition',`<div class="row">${F('Compétition','match.event')}${F('Phase / tour','match.round')}${F('Game en cours','match.gameNo','type="number" min="1" data-num')}${F('Nombre de games','fn.games','type="number" min="1" max="12" data-num data-rb')}</div><p class="hint">Le scoreboard affiche le <b>top 5 du classement</b>, calculé avec le barème et les résultats ci-dessous.</p>`)+P.classement()
    :card('Infos du match',`<div class="row">${F('Compétition','match.event')}${F('Phase / tour','match.round')}${SEL('Format','match.format',[[1,'BO1'],[3,'BO3'],[5,'BO5']],'data-num')}${F('Game en cours','match.gameNo','type="number" min="1" data-num')}</div>`)+
+  card('Écran Victoire',`<div class="row" style="max-width:420px">${SEL('Vainqueur affiché','winner',S.match.teams.map((t,i)=>[i,t.name]),'data-num')}</div>`)+
   card('Équipes',`<div class="teams">${m.teams.map((t,i)=>`<div class="team" style="--c:${col(t.color)}"><h3><span class="lgp">${img(t.logo)?`<img src="${img(t.logo)}" alt="">`:esc(t.tag)}</span>Équipe ${i?'B':'A'}</h3>
     <div class="row">${F('Nom',`match.teams.${i}.name`)}${F('Tag',`match.teams.${i}.tag`,'maxlength="5"')}</div>
     <div class="row"><label class="fld"><span class="lbl">Couleur</span><input type="color" data-b="match.teams.${i}.color" data-rb value="${col(t.color)}"></label>${m.game==='lol'?SEL('Côté',`match.teams.${i}.side`,[['blue','Bleu'],['red','Rouge']]):''}</div>
@@ -513,7 +514,7 @@ P.alertes=()=>card('Stinger',`<div class="row">${F('Durée (secondes)','fx.sting
   <span class="lbl">Alerte de test</span><div class="chips">${ALERTS.map(([k,l])=>B(l,'alert',`data-k="${k}"`,'sm')).join('')}</div>
   <span class="lbl mt">Alerte manuelle</span><div class="row"><label class="fld"><span class="lbl">Type</span><select id="alT">${opt('follow',ALERTS)}</select></label><label class="fld"><span class="lbl">Pseudo</span><input id="alN" placeholder="Pseudo du viewer"></label><label class="fld"><span class="lbl">Montant</span><input id="alA" placeholder="ex. 5 ou 10 €"></label></div>
   <div class="btns">${B('Afficher l\'alerte','alertManual','','v')}</div><p class="hint" style="margin-top:12px">Alertes Twitch automatiques : <b>${TW.chat==='connected'?'connectées':'non connectées'}</b>${TW.chat==='connected'?(TW.follows==='connected'?' (follows compris)':' (follows non connectés)'):''}. ${LK('Onglet Twitch','twitch')} Les dons ne passent pas par Twitch : utilise l'alerte manuelle.</p>`);
-P.infos=()=>card('Sponsors',`<div class="row"><label class="fld"><span class="lbl">Ajouter un logo</span><input type="file" accept="image/*" data-logo="sp"></label>${F('Rotation (secondes)','sponsors.interval','type="number" min="3" max="60" data-num')}</div>
+P.infos=()=>card('Réseaux affichés sur les scènes',`<div class="row">${F('Twitch','socials.twitch')}${F('X','socials.x')}${F('YouTube','socials.youtube')}${F('TikTok','socials.tiktok')}${F('Discord','socials.discord')}</div><p class="hint">Laisse une case vide pour ne pas afficher ce réseau.</p>`)+card('Sponsors',`<div class="row"><label class="fld"><span class="lbl">Ajouter un logo</span><input type="file" accept="image/*" data-logo="sp"></label>${F('Rotation (secondes)','sponsors.interval','type="number" min="3" max="60" data-num')}</div>
   ${S.sponsors.items.map((s,i)=>`<div class="li sp"><span class="spl"><img src="${img(s.logo)}" alt=""></span><input data-b="sponsors.items.${i}.name" value="${esc(s.name)}" aria-label="Nom du sponsor">${X('sponsors.items',i)}</div>`).join('')||'<p class="hint">Aucun sponsor pour l\'instant.</p>'}`,SW('sponsors.visible','Visibles'))+
  card('Objectif',`<div class="row">${SEL('Compté automatiquement','goal.kind',[['subs','Subs (Twitch)'],['follows','Follows (Twitch)'],['bits','Bits (Twitch)'],['manuel','À la main']])}${F('Libellé','goal.label')}${F('Valeur actuelle','goal.cur','type="number" min="0" data-num')}${F('Objectif','goal.max','type="number" min="1" data-num')}</div><div class="btns">${B('−1','goal','data-d="-1"')}${B('+1','goal','data-d="1"','v')}${B('+5','goal','data-d="5"','v')}</div>`,SW('goal.visible','Visible'));
 P.twitch=()=>card('Chaîne',`<p class="hint">Le nom de la chaîne suffit pour les <b>subs, resubs, subs offerts, bits et raids</b>. Aucun compte n'est nécessaire.</p>
@@ -607,7 +608,7 @@ function refresh(){if(!ready)return;
   tick();
 }
 function tick(){const now=Date.now();
-  document.querySelectorAll('.cd').forEach(e=>{const c=S.cd[e.dataset.k||'starting'],t=c&&Number(c.t);e.textContent=t?mmss(t-now):'--:--';e.classList.toggle('run',!!t)});
+  document.querySelectorAll('.cd').forEach(e=>{const c=S.cd[e.dataset.k||'starting'],t=c&&Number(c.t);e.textContent=t&&t>now?mmss(t-now):'-:-';e.classList.toggle('run',!!(t&&t>now))});
   const rT=$('rosT'),s=S.ros.items[S.ros.idx];
   if(rT&&s){const el=now-S.ros.start,pl=(Number(s.d)||0)*60000;rT.textContent=mmss(el);rT.classList.toggle('over',el>pl);$('rosS').textContent=`Prévu ${mmss(pl)}${el>pl?' · dépassement de '+mmss(el-pl):' · reste '+mmss(pl-el)}`}
 }
@@ -665,6 +666,7 @@ const ACT={
   copy:d=>{api.copy(d.u);toast('Lien copié')},
   open:d=>api.open(d.u),
   pvSet:d=>{pvRoute=d.r;refresh()},
+  scnReset:d=>{commit(S=>S.scenes[d.k]=JSON.parse(JSON.stringify(SCN_DEFS[d.k])),true);toast('Scène réinitialisée')},
   pgame:d=>{S.ui.pgame=d.g;push();render()},
   spShot:d=>{const i=+d.i,s=S.sponsors.items[i];if(!s)return;const live=spLive();
     if(live&&live.i===i){commit(S=>S.sponsors.shot=null,true);toast(s.name+' retiré');return}
