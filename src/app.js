@@ -433,7 +433,8 @@ const ltOn=n=>S.layers.lower&&S.lower.title===n;
 P.lower=()=>card('Remplir et afficher',`<span class="lbl">Joueurs</span><div class="chips">${S.players.map((p,i)=>B(esc(p.name),'playerLower',`data-i="${i}"`,'sm '+(ltOn(p.name)?'on':''))).join('')||'<span class="mu">Aucun joueur</span>'}</div><span class="lbl mt">Casters</span><div class="chips">${S.casters.map((c,i)=>B(esc(c.name),'casterLower',`data-i="${i}"`,'sm '+(ltOn(c.name)?'on':''))).join('')}</div><p class="hint" style="margin-top:14px">Un clic affiche le bandeau, un 2e clic sur le même nom le masque.</p>`);
 
 P.ticker=()=>card('Messages',`<div class="row" style="max-width:300px">${F('Vitesse (pixels par seconde)','ticker.speed','type="number" min="20" max="400" data-num')}</div>
-  ${S.ticker.items.map((t,i)=>`<div class="li one"><input data-b="ticker.items.${i}" value="${esc(t)}" aria-label="Message"><span style="display:flex;gap:10px">${X('ticker.items',i)}</span></div>`).join('')}
+  ${S.ticker.items.length>1?'<p class="hint" style="margin:0 0 12px">Fais glisser la poignée ⠿ pour changer l\'ordre des messages.</p>':''}
+  <div class="tkl">${S.ticker.items.map((t,i)=>`<div class="li one tk" data-tk="${i}"><button class="grip" draggable="true" data-tkg="${i}" aria-label="Déplacer le message ${i+1} (flèches haut et bas)" title="Glisser pour déplacer">${'<i></i>'.repeat(6)}</button><input data-b="ticker.items.${i}" value="${esc(t)}" aria-label="Message ${i+1}"><span style="display:flex;gap:10px">${X('ticker.items',i)}</span></div>`).join('')}</div>
   <div class="btns">${B('Ajouter un message','add','data-p="ticker.items"','o')}</div>`,SW('layers.ticker','Affiché'));
 
 P.score=()=>{const m=S.match;if(m.game!=='fortnite'&&m.game!=='lol')m.game='lol';
@@ -710,6 +711,17 @@ document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form!=='add
   const pseudo=f.pseudo.value.trim();if(!pseudo)return;
   commit(S=>{const lol=pgLol(),p={id:uid('p'),povOn:true,name:pseudo,cat:lol?'esport':(f.cat.value||'esport'),lane:lol?(f.cat.value||'top'):'top',role:'Joueur',game:lol?'League of Legends':'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};S.players.push(p);if(!S.pov.slots.includes(p.id)){const k=S.pov.slots.indexOf('');if(k>=0)S.pov.slots[k]=p.id;else if(S.pov.slots.length<8)S.pov.slots.push(p.id)}},true);
   toast(`Overlay de ${pseudo} créé`)});
+/* Ticker : réordonner les messages en les glissant */
+const tkMove=(from,to)=>{if(from===to||to<0||to>=S.ticker.items.length)return;commit(S=>{const a=S.ticker.items,[m]=a.splice(from,1);a.splice(to,0,m)},true)};
+let tkFrom=-1;
+document.addEventListener('dragstart',e=>{const g=e.target.closest&&e.target.closest('[data-tkg]');if(!g)return;tkFrom=+g.dataset.tkg;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','tk');const row=g.closest('.tk');e.dataTransfer.setDragImage(row,24,row.offsetHeight/2);setTimeout(()=>row.classList.add('dragging'),0)});
+document.addEventListener('dragend',()=>{tkFrom=-1;document.querySelectorAll('.tk').forEach(r=>r.classList.remove('dragging','ov-a','ov-b'))});
+document.addEventListener('dragover',e=>{if(tkFrom<0)return;const r=e.target.closest&&e.target.closest('.tk');if(!r)return;e.preventDefault();const b=r.getBoundingClientRect(),after=e.clientY>b.top+b.height/2;
+  document.querySelectorAll('.tk').forEach(x=>x.classList.remove('ov-a','ov-b'));r.classList.add(after?'ov-b':'ov-a')});
+document.addEventListener('drop',e=>{if(tkFrom<0)return;const r=e.target.closest&&e.target.closest('.tk');if(!r)return;e.preventDefault();e.stopPropagation();
+  let to=+r.dataset.tk+(r.classList.contains('ov-b')?1:0);if(to>tkFrom)to--;const f=tkFrom;tkFrom=-1;tkMove(f,to)},true);
+document.addEventListener('keydown',e=>{const g=e.target.closest&&e.target.closest('[data-tkg]');if(!g||(e.key!=='ArrowUp'&&e.key!=='ArrowDown'))return;e.preventDefault();
+  const i=+g.dataset.tkg,to=i+(e.key==='ArrowUp'?-1:1);tkMove(i,to);setTimeout(()=>{const n=document.querySelector(`[data-tkg="${Math.max(0,Math.min(S.ticker.items.length-1,to))}"]`);n&&n.focus()},30)});
 document.addEventListener('dragover',e=>{if(e.target.closest('[data-drop-photo]')){e.preventDefault();e.target.closest('[data-drop-photo]').classList.add('drop')}});
 document.addEventListener('dragleave',e=>{const c=e.target.closest('[data-drop-photo]');if(c)c.classList.remove('drop')});
 document.addEventListener('drop',e=>{const c=e.target.closest('[data-drop-photo]');if(!c)return;e.preventDefault();c.classList.remove('drop');const f=[...e.dataTransfer.files].find(x=>x.type.startsWith('image/'));if(f)setPhoto(+c.dataset.dropPhoto,f)});

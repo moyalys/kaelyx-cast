@@ -426,3 +426,13 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 .scc>header{flex-wrap:nowrap;gap:16px}.scc>header h2{flex:1 1 auto;min-width:0}.scc>header .cr{flex:none;flex-wrap:nowrap}
 .scc .cd.big{color:var(--ink);font-size:22px}
 .rstb{clip-path:none!important;outline:0!important;border:1px solid #4a4a52!important;padding:8px 12px!important}
+
+/* Ticker : poignée de déplacement */
+.li.tk{grid-template-columns:30px minmax(0,1fr) auto;position:relative;transition:opacity .15s}
+.grip{all:unset;cursor:grab;display:grid;grid-template-columns:repeat(2,4px);gap:4px;place-content:center;width:30px;height:40px;border-radius:2px}
+.grip i{width:4px;height:4px;border-radius:50%;background:#77777f}
+.grip:hover i,.grip:focus-visible i{background:var(--vl)}.grip:focus-visible{outline:2px solid var(--vl)}
+.grip:active{cursor:grabbing}
+.li.tk.dragging{opacity:.35}
+.li.tk.ov-a::before,.li.tk.ov-b::after{content:"";position:absolute;left:0;right:0;height:3px;background:var(--v);box-shadow:0 0 10px var(--v)}
+.li.tk.ov-a::before{top:-7px}.li.tk.ov-b::after{bottom:-7px}
