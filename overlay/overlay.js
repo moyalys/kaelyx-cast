@@ -435,7 +435,7 @@ addEventListener('resize',fit);fit();
 if(MV&&document.fonts)document.fonts.ready.then(()=>setTimeout(()=>{scnKey='';if(S&&S.match)paint()},100));
 /* Multivue de l'application : l'état arrive de la fenêtre parente (pas de connexion au serveur, limitée à 6 par navigateur) */
 if(MV&&window.parent!==window)addEventListener('message',e=>{if(e.source!==window.parent||!e.data||!e.data.kcsState)return;try{S=JSON.parse(e.data.kcsState)}catch(x){return}paint()});
-else{const es=new EventSource('/events');es.onmessage=e=>{try{S=JSON.parse(e.data)}catch(x){return}paint()}}
+else{const es=new EventSource('/events?r='+encodeURIComponent(route)+(PREVIEW?'&ap':''));es.onmessage=e=>{try{S=JSON.parse(e.data)}catch(x){return}paint()}}
 setInterval(tick,250);
 setInterval(()=>{if(S&&S.match)paint()},300);
 }

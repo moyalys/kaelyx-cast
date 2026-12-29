@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('kcs', {
   exportCfg: () => ipcRenderer.invoke('cfg:export'),
   importCfg: () => ipcRenderer.invoke('cfg:import'),
   updGet: () => ipcRenderer.invoke('update:get'),
+  srcGet: () => ipcRenderer.invoke('sources:get'),
   updCheck: () => ipcRenderer.send('update:check'),
   updInstall: () => ipcRenderer.send('update:install'),
   onUpd: f => ipcRenderer.on('update:state', (e, u) => f(u)),

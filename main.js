@@ -14,6 +14,7 @@ let win = null;
 let state = null;
 let port = 3100; // 3000 reste libre pour le Streampack Kaelyx
 const clients = new Set();
+const srcs = new Map(); // sources ouvertes dans Streamlabs / OBS (hors aperçus de l'appli)
 const dataFile = () => path.join(app.getPath('userData'), 'cast-studio.json');
 
 function loadState() {
@@ -46,8 +47,10 @@ function serve(req, res) {
     res.write('retry: 1000\n');
     res.write('data: ' + JSON.stringify(state || {}) + '\n\n');
     clients.add(res);
+    const r = String(url.searchParams.get('r') || '').slice(0, 40);
+    if (r && !url.searchParams.has('ap')) srcs.set(res, r);
     const ka = setInterval(() => { try { res.write(': ka\n\n'); } catch (e) {} }, 15000);
-    req.on('close', () => { clearInterval(ka); clients.delete(res); });
+    req.on('close', () => { clearInterval(ka); clients.delete(res); srcs.delete(res); });
     return;
   }
   if (p === '/api/twitch/token' && req.method === 'POST') {
@@ -144,6 +147,7 @@ ipcMain.handle('sound:reset', (e, t) => {
 });
 ipcMain.handle('state:get', () => ({ state, port, version: app.getVersion() }));
 ipcMain.handle('update:get', () => upd);
+ipcMain.handle('sources:get', () => [...srcs.values()]);
 ipcMain.on('update:check', () => checkUpdates(true));
 ipcMain.on('update:install', () => installUpdate());
 ipcMain.on('state:set', (e, s) => { state = s; broadcast(); saveState(); });
