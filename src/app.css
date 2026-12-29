@@ -447,3 +447,4 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 .stp{display:flex;align-items:center;gap:8px}.stp input{width:72px;text-align:center}
 .stp input::-webkit-inner-spin-button{display:none}
 .fnt td:nth-child(2) input{text-align:left;width:100%}
+.row.csr{display:grid;grid-template-columns:1fr 1fr 1fr auto;align-items:end}

@@ -13,7 +13,9 @@ const DEF={
   layers:{score:true,lower:false,ticker:true,casters:false},
   lower:{title:'Bienvenue sur la WebTV Kaelyx',sub:'Kaelyx Cup · Demi-finale',auto:8,n:0},
   presets:[{title:'Caster 1',sub:'Commentaire principal'},{title:'Caster 2',sub:'Analyse & stats'},{title:'Rejoignez le Discord',sub:'discord.gg/jqdKguhnqK'}],
-  casters:[{name:'Caster 1',handle:'@caster1'},{name:'Caster 2',handle:'@caster2'}],
+  casters:[{name:'Caster 1',handle:'caster1',role:'Caster'},{name:'Caster 2',handle:'caster2',role:'Analyste'}],
+  desk:{kicker:'Desk',title:'Analyse',showScore:true,pipPos:'tr',pipSize:'m'},
+  camframe:{w:640,h:360,name:'',sub:''},
   ticker:{speed:110,items:['Bienvenue sur la WebTV Kaelyx Esport','Suivez-nous sur Twitch : kaelyx_esport','Rejoignez notre Discord : discord.gg/jqdKguhnqK']},
   cd:{starting:{t:0,s:0,label:'Le live commence dans'},pause:{t:0,s:0,label:'On revient dans'},tech:{t:0,s:0,label:''},ending:{t:0,s:0,label:'Fin du stream dans'}},
   scenes:{starting:{kicker:'Le live commence',title:'Starting soon',subtitle:'',next:''},pause:{kicker:'Petite pause',title:'On revient',subtitle:'',next:''},tech:{kicker:'Problème technique',title:'On règle ça',subtitle:'',next:''},ending:{kicker:"Merci d'avoir suivi",title:'Stream terminé',subtitle:'',next:''},chatting:{kicker:'En direct',title:'Just chatting',chat:true}},
@@ -335,7 +337,7 @@ const NAV=[
  ['HABILLAGE',[['joueurs','Joueurs','users'],['casters','Casters','mic'],['infos','Infos & sponsors','star'],['notes','Notes casters','note'],['identite','Identité Kaelyx','badge']]],
  ['CONFIGURATION',[['twitch','Twitch','twitch'],['liens','Liens OBS','link'],['obs','Connexion OBS','plug'],['reglages','Réglages','gear'],['checklist','Check-list','check'],['guide','Guide','book']]]
 ];
-const LINKS=[['pov','POV des joueurs','Les streams Twitch des joueurs, mise en page pilotée depuis la régie.'],['alertes','Alertes','Follow, sub, raid, don… en haut de l\'écran.'],['stinger','Stinger','Transition logo Kaelyx plein écran, à mettre au-dessus de tout.'],['sponsors','Sponsors','Logos des sponsors en rotation.'],['objectif','Objectif','Barre d\'objectif (subs, follows…).'],['tout','Overlay complet','Tout l\'habillage qui suit la régie (scène + couches). Une seule source suffit.'],['scenes','Scènes plein écran','Starting soon, pause, victoire… suit la scène choisie dans la régie.'],['scoreboard','Scoreboard','Score du match (ou top 5 Fortnite), seul.'],['lower-third','Lower third','Bandeau seul.'],['ticker','Ticker','Bandeau défilant seul.'],['casters','Casters','Barre des casters seule.'],['starting','Starting soon','Scène fixe, à mettre dans votre scène OBS « Starting ».'],['pause','Pause','Scène fixe.'],['classement','Classement','Scène fixe du classement Fortnite.'],['victoire','Victoire','Scène fixe.'],['fin','Fin de live','Scène fixe avec vos réseaux.'],['technique','Problème technique','Scène fixe : difficultés techniques.'],['chatting','Just chatting','Scène fixe : cam + chat Twitch.']];
+const LINKS=[['pov','POV des joueurs','Les streams Twitch des joueurs, mise en page pilotée depuis la régie.'],['alertes','Alertes','Follow, sub, raid, don… en haut de l\'écran.'],['stinger','Stinger','Transition logo Kaelyx plein écran, à mettre au-dessus de tout.'],['sponsors','Sponsors','Logos des sponsors en rotation.'],['objectif','Objectif','Barre d\'objectif (subs, follows…).'],['tout','Overlay complet','Tout l\'habillage qui suit la régie (scène + couches). Une seule source suffit.'],['scenes','Scènes plein écran','Starting soon, pause, victoire… suit la scène choisie dans la régie.'],['scoreboard','Scoreboard','Score du match (ou top 5 Fortnite), seul.'],['lower-third','Lower third','Bandeau seul.'],['ticker','Ticker','Bandeau défilant seul.'],['casters','Casters','Barre des casters seule.'],['starting','Starting soon','Scène fixe, à mettre dans votre scène OBS « Starting ».'],['pause','Pause','Scène fixe.'],['classement','Classement','Scène fixe du classement Fortnite.'],['victoire','Victoire','Scène fixe.'],['fin','Fin de live','Scène fixe avec vos réseaux.'],['technique','Problème technique','Scène fixe : difficultés techniques.'],['chatting','Just chatting','Scène fixe : cam + chat Twitch.'],['casters-pip','Casters (petites cams)','Les cams des casters en petit, par-dessus le jeu.'],['cam','Cadre webcam','Un cadre Kaelyx à poser sur une webcam.']];
 const url=r=>`http://localhost:${PORT}/${r}`;
 const PAGES={
  regie:{k:'Pendant le live',t:'Régie',d:'Toutes les actions du stream au même endroit. <kbd>Ctrl</kbd> + <kbd>K</kbd> pour en lancer une au clavier.',r:'tout'},
@@ -351,7 +353,7 @@ const PAGES={
  score:{k:'En direct',t:'Scoreboard',d:'Choisis le jeu : les réglages du match s\'adaptent (équipes et score pour League of Legends, classement par points pour Fortnite).',r:()=>S.match.game==='fortnite'?'classement':'scoreboard'},
  classement:{k:'En direct',t:'Classement Fortnite',d:'Saisissez place et kills par game : les points se calculent tout seuls selon votre barème.',r:'classement'},
  conducteur:{k:'En direct',t:'Conducteur',d:'Le déroulé du live segment par segment, avec chrono et alerte de dépassement.',r:'tout'},
- casters:{k:'Habillage',t:'Casters',d:'L\'équipe au micro, affichée sur le Starting soon, dans la barre casters et en bandeau.',r:'casters'},
+ casters:{k:'Webcams',t:'Cam & casters',d:'',r:'casters'},
  notes:{k:'Habillage',t:'Notes casters',d:'Fiches de préparation pour le cast. Visibles uniquement dans l\'application.',r:'tout'},
  identite:{k:'Habillage',t:'Identité Kaelyx',d:'Le logo utilisé sur toutes les scènes plein écran.',r:'starting'},
  liens:{k:'Configuration',t:'Liens OBS',d:'Chaque lien est une source Navigateur OBS en 1920 × 1080. Fond transparent, mise à jour instantanée.',r:'tout'},
@@ -537,7 +539,22 @@ P.twitch=()=>card('Chaîne',`<p class="hint">Le nom de la chaîne suffit pour le
  card('Dernières alertes',`<div id="twRecent">${twRecentHTML()}</div>`);
 P.checklist=()=>card('Avant le live',`${S.check.items.map((c,i)=>`<div class="li ck ${c.d?'done':''}"><button class="cb ${c.d?'on':''}" data-act="checkT" data-i="${i}" aria-label="Cocher"></button><input data-b="check.items.${i}.t" value="${esc(c.t)}" aria-label="Point à vérifier">${X('check.items',i)}</div>`).join('')}
   <div class="btns">${B('Ajouter un point','add','data-p="check.items"','o')}${B('Tout décocher','checkReset')}</div>`);
-P.casters=()=>card('Équipe au micro',S.casters.map((c,i)=>`<div class="li"><input data-b="casters.${i}.name" value="${esc(c.name)}" aria-label="Nom"><input data-b="casters.${i}.handle" value="${esc(c.handle)}" aria-label="Pseudo ou réseau">${B('Bandeau','casterLower',`data-i="${i}"`,'sm')}${X('casters',i)}</div>`).join('')+`<div class="btns">${B('Ajouter un caster','add','data-p="casters"','o')}</div>`,SW('layers.casters','Barre affichée'));
+const DESK_DEF={kicker:'Desk',title:'Analyse',showScore:true,pipPos:'tr',pipSize:'m'},CAM_DEF={w:640,h:360,name:'',sub:''};
+const scStep=(i,l)=>`<label class="fld"><span class="lbl">${l}</span>${fnStep(`match.teams.${i}.score`,l)}</label>`;
+P.casters=()=>{const C=S.casters,D=S.desk;
+ return card('Casters',`<div class="row r3">${F('Petit titre','desk.kicker')}${F('Titre','desk.title')}${SEL('Petites cams : position','desk.pipPos',[['tr','Haut droite'],['tl','Haut gauche'],['br','Bas droite'],['bl','Bas gauche']])}</div>
+  <div class="row r3">${SEL('Petites cams : taille','desk.pipSize',[['s','Petite'],['m','Moyenne'],['l','Grande']])}</div>
+  <div class="btns" style="margin-top:14px">${SW('desk.showScore','Score du VS sur le desk')}</div>
+  ${D.showScore!==false?`<div class="row r3" style="margin-top:14px">${F('Équipe A','match.teams.0.name')}${scStep(0,'Score A')}${F('Équipe B','match.teams.1.name')}</div><div class="row r3">${scStep(1,'Score B')}${SEL('Format','match.format',[[1,'BO1'],[3,'BO3'],[5,'BO5']],'data-num')}</div>
+  <p class="hint" style="margin-top:8px">Même score que le Scoreboard (League of Legends). Les deux noms d'équipe doivent être remplis pour qu'il s'affiche.</p>`:''}
+  ${C.map((c,i)=>`<div class="row csr" style="margin-top:14px">${F('Caster '+(i+1),`casters.${i}.name`,'placeholder="Pseudo"')}${F('Twitch',`casters.${i}.handle`,'placeholder="pseudo_twitch"')}${F('Rôle',`casters.${i}.role`,'placeholder="Caster, Analyste…"')}${X('casters',i)}</div>`).join('')}
+  ${C.length<3?`<div class="btns" style="margin-top:14px">${B('Ajouter un caster','add','data-p="casters"','v')}</div>`:''}`,
+  `<button class="btn sm rstb" data-act="deskReset">${ico('reset')}Réinitialiser</button>${B('URL desk','copy',`data-u="${url('casters')}"`,'')}${B('URL petites cams','copy',`data-u="${url('casters-pip')}"`,'')}`,
+  'scc'+(pvRoute==='casters'||pvRoute==='casters-pip'?' act':'')).replace(/<h2>(.*?)<\/h2>/,(_,t)=>`<h2><span>${t}</span><code class="scu">${url('casters')} · /casters-pip</code></h2>`)+
+ card('Cadre webcam',`<div class="row r3">${F('Largeur','camframe.w','type="number" min="80" max="1920" data-num')}${F('Hauteur','camframe.h','type="number" min="80" max="1080" data-num')}${F('Nom','camframe.name','placeholder="Optionnel"')}</div>
+  <div class="row r3">${F('Sous-titre','camframe.sub','placeholder="Optionnel"')}</div><p class="hint" style="margin-top:8px">Source navigateur de la même largeur et hauteur, posée sur la webcam dans Streamlabs.</p>`,
+  `<button class="btn sm rstb" data-act="camReset">${ico('reset')}Réinitialiser</button>${B('Aperçu','pvSet','data-r="cam"','')}${B('Copier l\'URL','copy',`data-u="${url('cam')}"`,'')}`,
+  'scc'+(pvRoute==='cam'?' act':'')).replace(/<h2>(.*?)<\/h2>/,(_,t)=>`<h2><span>${t}</span><code class="scu">${url('cam')}</code></h2>`)};
 
 P.notes=()=>{const[a,b]=S.match.teams;return card('Préparation',`<div class="cols" style="gap:16px 22px"><label class="fld"><span class="lbl">${esc(a.name)}</span><textarea data-b="notes.a" placeholder="Joueurs, champions favoris, forme du moment…">${esc(S.notes.a)}</textarea></label><label class="fld"><span class="lbl">${esc(b.name)}</span><textarea data-b="notes.b" placeholder="Joueurs, points forts, historique…">${esc(S.notes.b)}</textarea></label></div>
   <label class="fld" style="margin-top:16px"><span class="lbl">Notes générales, transitions, partenaires à citer</span><textarea data-b="notes.g">${esc(S.notes.g)}</textarea></label>`)};
@@ -643,7 +660,7 @@ const ACT={
   preset:d=>{const p=S.presets[d.i];showLower(p.title,p.sub)},
   casterLower:d=>{const c=S.casters[d.i];if(ltOn(c.name))return ACT.hideLower();showLower(c.name,c.handle)},
   addPreset:()=>{commit(S=>S.presets.push({title:S.lower.title,sub:S.lower.sub}),true);toast('Preset enregistré')},
-  add:d=>commit(S=>getP(S,d.p).push({casters:{name:'Nouveau caster',handle:''},'ros.items':{t:'Nouveau segment',d:5},players:{id:uid('p'),povOn:true,name:'Nouveau joueur',cat:'esport',role:'Joueur',game:'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false},'check.items':{t:'Nouveau point',d:false}}[d.p]||'Nouveau message'),true),
+  add:d=>{if(d.p==='casters'&&S.casters.length>=3)return;commit(S=>getP(S,d.p).push({casters:{name:'',handle:'',role:'Caster'},'ros.items':{t:'Nouveau segment',d:5},players:{id:uid('p'),povOn:true,name:'Nouveau joueur',cat:'esport',role:'Joueur',game:'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false},'check.items':{t:'Nouveau point',d:false}}[d.p]||'Nouveau message'),true)},
   del:d=>commit(S=>{const gone=getP(S,d.p).splice(Number(d.i),1)[0];if(d.p==='players'&&gone)S.pov.slots=S.pov.slots.map(x=>x===gone.id?'':x);if(d.p==='ros.items'&&S.ros.idx>=S.ros.items.length)S.ros.idx=-1},true),
   cdQuick:d=>commit(S=>{S.cd[d.k].s=Date.now();S.cd[d.k].t=Date.now()+Number(d.m)*60000}),
   cdAdd:d=>commit(S=>{const c=S.cd[d.k];if((Number(c.t)||0)<Date.now())c.s=Date.now();c.t=Math.max(Date.now(),Number(c.t)||Date.now())+60000}),
@@ -673,6 +690,8 @@ const ACT={
   copy:d=>{api.copy(d.u);toast('Lien copié')},
   open:d=>api.open(d.u),
   pvSet:d=>{pvRoute=d.r;refresh()},
+  deskReset:()=>{commit(S=>S.desk=JSON.parse(JSON.stringify(DESK_DEF)),true);toast('Casters réinitialisés')},
+  camReset:()=>{commit(S=>S.camframe=JSON.parse(JSON.stringify(CAM_DEF)),true);toast('Cadre webcam réinitialisé')},
   scnReset:d=>{commit(S=>S.scenes[d.k]=JSON.parse(JSON.stringify(SCN_DEFS[d.k])),true);toast('Scène réinitialisée')},
   step:d=>{commit(S=>setP(S,d.p,Math.max(0,(Number(getP(S,d.p))||0)+Number(d.d))),true)},
   fnAdd:()=>{commit(S=>S.fn.rows.push({name:'',elims:0,points:0}),true);setTimeout(()=>{const l=[...document.querySelectorAll('input[data-b^="fn.rows."][data-b$=".name"]')].pop();l&&l.focus()},40)},

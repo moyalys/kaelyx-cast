@@ -288,3 +288,35 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .scn .fnbig{position:absolute;left:960px;top:580px;width:480px;transform:translate(-50%,-50%) scale(var(--sc,2));transform-origin:50% 50%}
 .scn .fnbig .fnboard{position:relative}
 .scn .fnbig .fnboard{right:auto;top:auto;left:auto}
+
+/* Casters façon V1 : desk, petites cams, cadre webcam */
+.desk{position:absolute;inset:0;z-index:0;color:#F3F1F1}
+.desk .dbg{position:absolute;inset:0;background:var(--kx-bg,#121214);overflow:hidden}
+.desk .halo{position:absolute;width:1600px;height:1100px;left:160px;top:120px;border-radius:50%;background:radial-gradient(ellipse,rgba(153,51,204,.34) 0%,rgba(86,28,115,.26) 34%,rgba(86,28,115,0) 66%);animation:kx-pulse 8s ease-in-out infinite}
+.desk .grid-bg{position:absolute;inset:0;opacity:.5;background-image:linear-gradient(rgba(201,204,209,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(201,204,209,.05) 1px,transparent 1px);background-size:80px 80px;-webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 55%,#000,transparent);mask-image:radial-gradient(ellipse 80% 70% at 50% 55%,#000,transparent)}
+.desk .band{position:absolute;width:140px;height:1700px;top:-300px;background:var(--kx-grad);transform:rotate(24deg);opacity:.85}
+.desk .band.thin{width:20px;opacity:.5}.desk .band.hair{width:4px;opacity:.45;background:var(--kx-silver)}
+.desk .silk{position:absolute;left:0;top:0;width:1920px;height:1080px;opacity:0;transition:opacity 1.6s ease}
+.desk .silk.on{opacity:1}.desk .silk.on~.halo{display:none}
+.desk .droot{position:absolute;inset:0}
+.desk .dhead{position:absolute;left:64px;top:52px;display:flex;align-items:center;gap:20px}
+.desk .dhead>img{width:72px;height:72px;object-fit:contain}
+.desk .dhead h1{font-size:72px;margin:0;padding-right:10px}
+.desk .dhead .mask{overflow:hidden;padding:12px 10px 2px 0;margin:-12px 0 -2px}
+.desk .claws{display:inline-flex;gap:5px;transform:skewX(-20deg)}.desk .claws i{display:block;width:5px;height:var(--h,30px);background:var(--kx-violet)}.desk .claws i:nth-child(2){opacity:.65}.desk .claws i:nth-child(3){opacity:.35}
+.desk .dscore{position:absolute;right:64px;top:64px;display:flex;align-items:stretch;height:60px;filter:var(--kx-shadow)}
+.desk .dscore .dtm{display:flex;align-items:center;gap:12px;padding:0 26px;background:var(--kx-panel);font:italic 800 32px/1 var(--f-title);text-transform:uppercase;white-space:nowrap}
+.desk .dscore .dtm img{width:40px;height:40px;object-fit:contain}
+.desk .dscore .dtm.a{box-shadow:inset 0 -3px 0 var(--kx-violet)}.desk .dscore .dtm.b{box-shadow:inset 0 -3px 0 var(--kx-silver)}
+.desk .dscore .dsc{width:64px;display:grid;place-items:center;background:var(--kx-deep);font:800 42px/1 var(--f-title);font-variant-numeric:tabular-nums}
+.desk .dscore .dsc.a{background:var(--kx-violet)}
+.desk .dscore .dlb{display:grid;place-items:center;padding:0 14px;background:var(--kx-bg,#121214);font:800 12px/1 var(--f-body);letter-spacing:.16em;color:var(--kx-silver);text-transform:uppercase}
+.desk .dscore .dsc.hit{animation:dkHit .9s var(--kx-out)}
+@keyframes dkHit{0%{box-shadow:0 0 0 0 rgba(243,241,241,.9),0 0 36px rgba(153,51,204,.9);transform:scale(1.12)}100%{box-shadow:0 0 0 12px rgba(243,241,241,0);transform:none}}
+.desk .dcam,.desk .dplate{position:absolute}
+.desk .dname{position:absolute;left:0;bottom:0;max-width:92%}
+.desk .enter .dcam{animation:dkCam .6s var(--kx-out) both}
+.desk .enter .dhead,.desk .enter .dscore{animation:kx-rise .7s var(--kx-out) both}
+.desk .enter .dhead h1 .kx-ch{display:inline-block;animation:kx-chIn .7s var(--kx-out) backwards;animation-delay:calc(.15s + var(--i) * 30ms)}
+@keyframes dkCam{from{opacity:0;transform:scale(.97)}}
+@keyframes kx-chIn{from{transform:translateY(106%) skewX(-12deg);opacity:0}to{transform:none;opacity:1}}

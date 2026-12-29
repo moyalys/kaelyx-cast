@@ -253,7 +253,8 @@ function layersFor(){
     case'scoreboard':return[['sc',lSc],['fn',lFn]];
     case'lower-third':return[['lt',lLt]];
     case'ticker':return[['tk',lTk]];
-    case'casters':return[['cs',lCs]];
+    case'casters':return[['tk',lTk]];
+    case'casters-pip':case'cam':return[];
     default:{const live=sc==='live',side=['live','pause'].includes(sc);
       return[['bg',()=>lBg(sc)],['fn',()=>live?lFn():''],['sc',()=>live?lSc():''],['cs',()=>side?lCs():''],['lt',()=>['live','starting','pause'].includes(sc)?lLt():''],['tk',()=>sc==='winner'?'':lTk()],['sp',()=>side?lSp():''],['go',()=>side?lGo():''],['al',lAl],['sg',lSt]]}
   }
@@ -380,12 +381,47 @@ function paintBoard(){const host=st.querySelector('[data-fnb]');
   for(const[i,el]of fnEls)if(!seen.has(i)){el.remove();fnEls.delete(i)}
   const big=host.closest('.fnbig');if(big)big.style.setProperty('--sc',Math.min(2.1,820/(94+rows.length*FRH+4)).toFixed(3));
   fnPrevP=Object.fromEntries(rows.map(r=>[r.i,r.pts]));fnPrevR=Object.fromEntries(rows.map((r,k)=>[r.i,k]))}
+/* ---------- Casters (comme la V1) : desk plein écran, petites cams sur le jeu, cadre webcam ---------- */
+const DESK={1:{w:1152,h:648,gap:0,y:210},2:{w:860,h:484,gap:72,y:250},3:{w:576,h:324,gap:32,y:320}};
+const PIP_SIZES={s:[320,180],m:[384,216],l:[480,270]};
+let dkBox=null,dkBg=null,dkRoot=null,dkKey='',dkLay='',dkPrev=null;
+function dkBuild(){dkBox=document.createElement('div');dkBox.className='desk';
+  dkBox.innerHTML=`<div class="dbg"><canvas class="silk"></canvas><div class="halo"></div><div class="grid-bg"></div><div class="band" style="left:1780px"></div><div class="band thin" style="left:1730px"></div><div class="band hair" style="left:1686px"></div></div><div class="droot"></div>`;
+  st.prepend(dkBox);dkBg=dkBox.querySelector('.dbg');dkRoot=dkBox.querySelector('.droot');
+  try{if(typeof KXFX!=='undefined'&&!MV)KXFX.silk(dkBox.querySelector('.silk'),{focus:[.5,.5],strength:.85})}catch(e){}}
+const dkChars=t=>{let i=0;return String(t??'').split(' ').map(w=>`<span class="kx-w">${[...w].map(c=>`<span class="kx-ch" style="--i:${i++}">${esc(c)}</span>`).join('')}</span>`).join(' ')};
+const TW_ICO=s=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h15v10l-4 4h-4l-3 3H7v-3H4V6zM11 8v4M15 8v4"/></svg>`;
+function paintDesk(){
+  const mode=route==='casters'?'desk':route==='casters-pip'?'pip':route==='cam'?'cam':'';
+  if(!mode){if(dkBox)dkBox.style.display='none';return}
+  if(!dkBox)dkBuild();dkBox.style.display='';dkBg.style.display=mode==='desk'?'':'none';
+  const D=S.desk||{},list=(S.casters||[]).slice(0,3),n=Math.min(3,Math.max(1,list.length||2));
+  const items=list.length?list.map((c,i)=>({...c,name:c.name||'Caster '+(i+1)})):Array.from({length:n},(_,i)=>({name:'Caster '+(i+1),role:'Caster'}));
+  const m=S.match||{},[A,B]=m.teams||[{},{}],cf=S.camframe||{},lg=img(S.brand&&S.brand.logo)||'/img/logo.png';
+  const key=JSON.stringify([mode,items,D,A.name,A.logo,B.name,B.logo,m.format,cf,lg]);
+  const lay=mode+n+D.pipPos+D.pipSize+(mode==='cam'?cf.w+'x'+cf.h:'');
+  if(key!==dkKey){const enter=lay!==dkLay;dkKey=key;dkLay=lay;let html='',boxes=[];
+    if(mode==='cam'){const nm=v=>{const x=Number(v);return x>=80&&x<=1920?x:0},w=nm(cf.w)||640,h=nm(cf.h)||360,fw=w-12,fh=h-12,nh=Math.round(Math.max(34,Math.min(64,fh*.15)));
+      html=`<div class="dcam" style="left:6px;top:6px;width:${fw}px;height:${fh}px">${kxFrame(fw,fh)}${cf.name?kxPlate({name:cf.name,meta:cf.sub?esc(cf.sub):'',cls:'dname kxp-in',style:`--ph:${nh}px;--d:.2s`}):''}</div>`}
+    else{if(mode==='pip'){const[w,h]=PIP_SIZES[D.pipSize]||PIP_SIZES.m,ph=48,gap=16,M=40,pos=D.pipPos||'tr',total=n*w+(n-1)*gap,x0=pos.endsWith('r')?1920-M-total:M,y=pos.startsWith('t')?M:1080-M-ph-10-h;
+        items.forEach((c,i)=>boxes.push({c,x:x0+i*(w+gap),y,w,h,ph}))}
+      else{const L=DESK[n],total=n*L.w+(n-1)*L.gap,x0=Math.round((1920-total)/2);items.forEach((c,i)=>boxes.push({c,x:x0+i*(L.w+L.gap),y:L.y,w:L.w,h:L.h,ph:72}));
+        html+=`<div class="dhead"><img src="${lg}" alt=""><div class="claws" style="--h:44px"><i></i><i></i><i></i></div><div><div class="t-label">${esc(D.kicker)}</div><div class="mask"><h1 class="t-title">${dkChars(D.title)}</h1></div></div></div>`;
+        if(D.showScore!==false&&A.name&&B.name)html+=`<div class="dscore"><div class="dtm a">${img(A.logo)?`<img src="${img(A.logo)}" alt="">`:''}${esc(A.name)}</div><div class="dsc a" data-sa>${dkPrev?dkPrev.a:0}</div><div class="dlb">${'BO'+(Number(m.format)||1)}</div><div class="dsc" data-sb>${dkPrev?dkPrev.b:0}</div><div class="dtm b">${esc(B.name)}${img(B.logo)?`<img src="${img(B.logo)}" alt="">`:''}</div></div>`;
+        scnHoles(dkBg,boxes.map(b=>scnCham(b.x,b.y,b.w,b.h)))}
+      html+=boxes.map((b,k)=>`<div class="dcam" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px">${kxFrame(b.w,b.h)}</div>`+
+        kxPlate({name:b.c.name,meta:b.c.role?esc(b.c.role):'',handle:b.c.handle?TW_ICO(Math.round(b.ph*.26))+esc(String(b.c.handle).replace(/^@/,'')):'',cls:'dplate'+(enter?' kxp-in':''),style:`left:${b.x}px;top:${b.y+b.h+(mode==='pip'?10:14)}px;width:${b.w}px;--ph:${b.ph}px;--d:${(.15+k*.1).toFixed(2)}s`})).join('')}
+    dkRoot.innerHTML=html;dkRoot.classList.remove('enter');if(enter){void dkRoot.offsetWidth;dkRoot.classList.add('enter')}}
+  const a=Number(A.score)||0,b=Number(B.score)||0,sA=dkRoot.querySelector('[data-sa]'),sB=dkRoot.querySelector('[data-sb]');
+  if(sA&&sB){roll(sA,a,600);roll(sB,b,600);if(dkPrev&&a>dkPrev.a)restartC(sA,'hit');if(dkPrev&&b>dkPrev.b)restartC(sB,'hit')}
+  dkPrev={a,b}}
 const st=document.getElementById('st');
 function paint(){
   if(!S||!S.match)return;
   if(route==='pov')paintPov();
   paintScene(FIXED[route]||((route==='tout'||route==='scenes')?S.program:''));
   paintBoard();
+  paintDesk();
   alertSound();
   const L=layersFor();
   L.forEach(([k,f])=>{let el=st.querySelector(`[data-l="${k}"]`);if(!el){el=document.createElement('div');el.dataset.l=k;st.appendChild(el)}
