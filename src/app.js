@@ -571,7 +571,10 @@ P.obs=()=>card('OBS WebSocket',`<p class="hint">Dans OBS : <b>Outils › Paramè
 function updText(){const u=UPD;
   if(!u.supported)return'Les mises à jour automatiques fonctionnent dans la version installée de l\'application.';
   return{idle:'En attente de vérification.',checking:'Recherche d\'une nouvelle version…',none:'Tu as la dernière version.',downloading:`Téléchargement de la version ${u.next}… ${u.percent} %`,ready:`La version ${u.next} est prête à être installée.`,error:'Vérification impossible : '+u.error}[u.state]||''}
-P.reglages=()=>card('Mises à jour',`<div class="upd"><div><span class="lbl">Version installée</span><b class="big" style="font-size:44px">${esc(UPD.current||'1.0.0')}</b></div><p class="hint" id="updTxt" style="margin:0">${esc(updText())}</p></div>
+const pwCard=()=>card('Mot de passe',`<p class="hint" style="margin:0 0 14px">Demandé à chaque lancement de l'application. Les écrans dans Streamlabs continuent de marcher même quand l'appli est verrouillée.</p>
+  <form class="row r3" data-form="pw-change" autocomplete="off"><label class="fld"><span class="lbl">Mot de passe actuel</span><input type="password" name="o" autocomplete="current-password" required></label><label class="fld"><span class="lbl">Nouveau mot de passe</span><input type="password" name="n" autocomplete="new-password" minlength="6" required></label><label class="fld"><span class="lbl">Confirmer</span><input type="password" name="c" autocomplete="new-password" required></label>
+  <div class="btns" style="grid-column:1/-1"><button class="btn v" type="submit">Changer le mot de passe</button><button type="button" class="btn" data-act="lockNow">Verrouiller maintenant</button></div></form>`);
+P.reglages=()=>pwCard()+card('Mises à jour',`<div class="upd"><div><span class="lbl">Version installée</span><b class="big" style="font-size:44px">${esc(UPD.current||'1.0.0')}</b></div><p class="hint" id="updTxt" style="margin:0">${esc(updText())}</p></div>
   <div class="btns" style="margin-top:16px">${UPD.state==='ready'?B('Installer la version '+esc(UPD.next)+' maintenant','updInstall','','v'):B('Rechercher une mise à jour','updCheck','','v')}</div>
   <p class="hint" style="margin-top:14px">L'application vérifie à chaque lancement puis toutes les 30 minutes. Elle ne redémarre jamais toute seule pendant un cast : une version téléchargée s'installe quand tu cliques ou à la fermeture.</p>`)+
   card('Sauvegarde',`<p class="hint">Tout est enregistré automatiquement sur ce PC. Exportez un fichier pour changer de PC ou garder une config par compétition.</p><div class="btns">${B('Exporter la configuration','exportCfg','','v')}${B('Importer un fichier','importCfg')}</div>`)+
@@ -608,7 +611,7 @@ P.checklist=()=>{const L=checks(),bad=L.filter(c=>c.st==='warn').length,ok=L.fil
   return card(bad?`${bad} point${bad>1?'s':''} à vérifier`:'Tout est prêt',`<span class="ckc">${ok} / ${L.length} vérifications au vert</span>`,'','ckh')+
   card('',`<div class="ckl">${L.map(c=>`<div class="ckr ${c.st}"><i class="cki">${CK_IC[c.st]}</i><div class="grow"><b>${c.t}</b><span>${c.d}</span></div>${B(c.l,'go',`data-p="${c.p}"`,'sm')}</div>`).join('')}</div>`,'','ckb')};
 /* ---------- Guide (comme la V1, adapté à Streamlabs) ---------- */
-const G_SECT=[['start','Démarrage rapide','bolt'],['url','Ajouter une URL dans Streamlabs','link'],['urls','Toutes les URL','link'],['scenes','Scènes conseillées','screen'],['stinger','Transition stinger','bolt'],['cams','Webcams et casters','mic'],['pov','POV des joueurs','pov'],['keys','Raccourcis clavier','gear'],['deck','Stream Deck','radio'],['maj','Mises à jour','reset'],['fix','Dépannage','check']];
+const G_SECT=[['start','Démarrage rapide','bolt'],['url','Ajouter une URL dans Streamlabs','link'],['urls','Toutes les URL','link'],['scenes','Scènes conseillées','screen'],['stinger','Transition stinger','bolt'],['cams','Webcams et casters','mic'],['pov','POV des joueurs','pov'],['keys','Raccourcis clavier','gear'],['deck','Stream Deck','radio'],['maj','Mises à jour et mot de passe','reset'],['fix','Dépannage','check']];
 const gStep=a=>`<ol class="gst">${a.map(x=>`<li>${x}</li>`).join('')}</ol>`;
 const gTip=t=>`<div class="gtip"><span>Astuce</span>${t}</div>`;
 const gHead=(i,id)=>{const[,t,ic]=G_SECT[i];return`<header class="gh"><em>${String(i+1).padStart(2,'0')}</em><i>${ico(ic)}</i><h2>${t}</h2><button class="gup" data-act="gTop">Sommaire ↑</button></header>`};
@@ -624,7 +627,7 @@ P.guide=()=>`<div class="gsum">${G_SECT.map(([id,t,ic],i)=>`<button class="gsb2"
  gSec('pov',gStep(['Ajoute <code>/pov</code> en 1920 × 1080 avec <b>Contrôler l\'audio via Streamlabs</b> coché.','Dans l\'onglet <a data-act="go" data-p="joueurs">Joueurs</a>, renseigne la <b>chaîne Twitch</b> de chaque joueur.','Dans la Régie ou l\'onglet POV, choisis la mise en page, puis le joueur de chaque emplacement dans les menus : la transition logo couvre le changement.','Dans <b>Son &amp; image</b>, règle pour chaque joueur le <b>volume</b>, le <b>plafond</b> et le <b>gain</b>.','Un joueur qui ne streame pas : coupe « Visible dans les POV » sur sa carte plutôt que de le supprimer.','Si un joueur est hors ligne, une carte Kaelyx « hors ligne » remplace l\'écran Twitch.'])+gTip('Ne relaie une POV qu\'avec l\'accord du joueur. Les publicités Twitch de sa chaîne restent diffusées normalement.'))+
  gSec('keys',`<div class="kb">${KEYS.map(([k,l])=>`<div><kbd>${k}</kbd>${l}</div>`).join('')}</div>`+gTip('Les raccourcis marchent quand la fenêtre de l\'application est au premier plan et qu\'aucun champ de texte n\'est sélectionné.'))+
  gSec('deck',gStep(['Le plus simple : dans le Stream Deck, utilise les actions <b>Streamlabs</b> pour changer de scène.','Pour piloter l\'application (scènes 1 à 8, scoreboard, ticker…), utilise l\'action <b>Système › Raccourci clavier</b> avec les touches de la section précédente.','L\'application doit être au premier plan pour recevoir les touches.']))+
- gSec('maj',`<ul class="gli"><li><b>Mises à jour</b> : l'application cherche une nouvelle version à chaque lancement puis toutes les 30 minutes. Tes réglages, joueurs et URL ne changent pas. Tu peux vérifier dans <a data-act="go" data-p="reglages">Réglages</a>.</li><li><b>Sauvegarde</b> : <a data-act="go" data-p="reglages">Réglages</a> › Exporter garde tous tes réglages dans un fichier, à réimporter sur un autre PC.</li><li><b>Annuler</b> : <kbd>Ctrl</kbd> + <kbd>Z</kbd> annule la dernière modification.</li></ul>`)+
+ gSec('maj',`<ul class="gli"><li><b>Mises à jour</b> : l'application cherche une nouvelle version à chaque lancement puis toutes les 30 minutes. Tes réglages, joueurs et URL ne changent pas. Tu peux vérifier dans <a data-act="go" data-p="reglages">Réglages</a>.</li><li><b>Sauvegarde</b> : <a data-act="go" data-p="reglages">Réglages</a> › Exporter garde tous tes réglages dans un fichier, à réimporter sur un autre PC.</li><li><b>Annuler</b> : <kbd>Ctrl</kbd> + <kbd>Z</kbd> annule la dernière modification.</li><li><b>Mot de passe</b> : demandé à chaque lancement. Pour le changer ou verrouiller l'appli, va dans <a data-act="go" data-p="reglages">Réglages</a>. Oublié ? Ferme l'appli, supprime <code>auth.json</code> dans <code>%APPDATA%\\KAELYX CAST STUDIO</code> et relance.</li></ul>`)+
  gSec('fix',`<div class="gfx">${[['La source reste vide dans Streamlabs','Vérifie que l\'application est ouverte et que l\'URL commence par http://localhost:'+PORT+'. Clic droit sur la source › <b>Actualiser</b>.'],['La source est coupée ou trop petite','Mets la source en 1920 × 1080, puis clic droit › Transformer › <b>Ajuster à l\'écran</b>.'],['Pas de son sur les POV ou les alertes','Coche <b>Contrôler l\'audio via Streamlabs</b> dans les propriétés de la source, puis vérifie son volume dans le mélangeur.'],['Une POV Twitch ne s\'affiche pas','Vérifie la chaîne Twitch du joueur dans l\'onglet Joueurs, et qu\'il est bien en live. S\'il est hors ligne, la carte Kaelyx s\'affiche.'],['Les alertes ne se déclenchent pas','Vérifie la chaîne dans l\'onglet Twitch. Pour les follows, connecte ton compte Twitch. Teste avec les boutons d\'alerte de la Régie.'],['« Le port est déjà utilisé »','Une autre application utilise le port. L\'appli en prend un autre tout seul : recopie les URL depuis l\'onglet Liens.']].map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>`);
 
 
@@ -741,6 +744,7 @@ const ACT={
   gGo:d=>{const e=document.getElementById('g-'+d.g);e&&e.scrollIntoView({behavior:'smooth',block:'start'})},
   openU:d=>api.open(d.u),
   gTop:()=>{$('main').scrollTo({top:0,behavior:'smooth'})},
+  lockNow:()=>lockShow('relock'),
   pgame:d=>{S.ui.pgame=d.g;push();render()},
   spShot:d=>{const i=+d.i,s=S.sponsors.items[i];if(!s)return;const live=spLive();
     if(live&&live.i===i){commit(S=>S.sponsors.shot=null,true);toast(s.name+' retiré');return}
@@ -780,6 +784,9 @@ document.addEventListener('change',e=>{const el=e.target;
   if(el.matches('[data-logo]')&&el.files[0]){const k=el.dataset.logo;const nm=el.files[0].name.replace(/\.[^.]+$/,'');readImg(el.files[0],k==='brand'||k==='sp'?600:300,u=>{commit(S=>{if(k==='brand')S.brand.logo=u;else if(k==='sp')S.sponsors.items.push({name:nm,logo:u});else S.match.teams[k].logo=u},true);toast('Logo ajouté')})}
 });
 function setPhoto(i,file){readImg(file,400,u=>{commit(S=>S.players[i].photo=u,true);toast('Photo ajoutée')})}
+document.addEventListener('submit',async e=>{const f=e.target;if(f.dataset.form!=='pw-change')return;e.preventDefault();
+  const o=f.o.value,n=f.n.value,c=f.c.value;if(n.length<6)return toast('Nouveau mot de passe : 6 caractères minimum');if(n!==c)return toast('Les deux nouveaux mots de passe ne sont pas identiques');
+  const r=await api.authChange(o,n);if(r&&r.ok){f.reset();toast('Mot de passe changé')}else toast(r&&r.err==='old'?'Mot de passe actuel incorrect':'Impossible de changer le mot de passe')});
 document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form!=='add-player')return;e.preventDefault();
   const pseudo=f.pseudo.value.trim();if(!pseudo)return;
   commit(S=>{const lol=pgLol(),p={id:uid('p'),povOn:true,name:pseudo,cat:lol?'esport':(f.cat.value||'esport'),lane:lol?(f.cat.value||'top'):'top',role:'Joueur',game:lol?'League of Legends':'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};S.players.push(p);if(!S.pov.slots.includes(p.id)){const k=S.pov.slots.indexOf('');if(k>=0)S.pov.slots[k]=p.id;else if(S.pov.slots.length<8)S.pov.slots.push(p.id)}},true);
@@ -854,11 +861,35 @@ document.addEventListener('keydown',e=>{
 api.onTwToken(t=>{TW.token=t||'';twFollows().then(()=>{if(S.ui.page==='twitch')render()});toast('Twitch connecté')});
 api.onUpd(u=>{const was=UPD.state;UPD=u;(was!==u.state&&S.ui.page==='reglages')?render():refresh()});
 api.updGet().then(u=>{UPD=u||UPD;refresh()});
-api.get().then(r=>{
+/* ---------- Mot de passe au lancement ---------- */
+let LOCKED=true;
+window.addEventListener('keydown',e=>{if(LOCKED&&!(e.target.closest&&e.target.closest('#lock'))){e.stopImmediatePropagation();if(e.key!=='Tab')e.preventDefault()}},true);
+function lockShow(mode){LOCKED=true;document.body.classList.add('locked');closePal&&closePal();let L=$('lock');if(!L){L=document.createElement('div');L.id='lock';document.body.appendChild(L)}
+  const create=mode==='create';
+  L.innerHTML=`<div class="lk-bg"></div><form class="lk" autocomplete="off"><img src="../overlay/img/logo.png" alt=""><div class="lk-k">KAELYX CAST STUDIO</div>
+   <h1>${create?'Crée ton mot de passe':mode==='relock'?'Appli verrouillée':'Mot de passe'}</h1>
+   <p>${create?'Il sera demandé à chaque lancement de l\'application. 6 caractères minimum.':'Entre le mot de passe pour accéder à l\'application.'}</p>
+   <label class="fld"><span class="lbl">Mot de passe</span><input type="password" id="lkA" maxlength="200" autocomplete="${create?'new-password':'current-password'}" required></label>
+   ${create?'<label class="fld"><span class="lbl">Confirme le mot de passe</span><input type="password" id="lkB" maxlength="200" autocomplete="new-password" required></label>':''}
+   <p class="lk-e" id="lkE" role="alert"></p>
+   <button class="btn v xl" type="submit" id="lkGo">${create?'Créer et ouvrir':'Déverrouiller'}</button>
+   ${create?'':'<p class="lk-h">Mot de passe oublié ? Ferme l\'appli, supprime le fichier <code>auth.json</code> dans <code>%APPDATA%\\KAELYX CAST STUDIO</code>, puis relance : tu pourras en créer un nouveau. Tes réglages sont gardés.</p>'}</form>`;
+  L.hidden=false;setTimeout(()=>$('lkA')&&$('lkA').focus(),60);
+  L.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const a=$('lkA').value,E=$('lkE'),go=$('lkGo');E.textContent='';
+    if(create){const b=$('lkB').value;if(a.length<6){E.textContent='6 caractères minimum.';return}if(a!==b){E.textContent='Les deux mots de passe ne sont pas identiques.';$('lkB').value='';$('lkB').focus();return}
+      const r=await api.authCreate(a);if(!r||!r.ok){E.textContent='Impossible de créer le mot de passe.';return}return lockDone()}
+    go.disabled=true;const r=await (mode==='relock'?api.authVerify(a):api.authUnlock(a));go.disabled=false;
+    if(r&&r.ok)return lockDone();
+    $('lkA').value='';L.querySelector('.lk').classList.remove('shake');void L.offsetWidth;L.querySelector('.lk').classList.add('shake');
+    if(r&&r.wait>0){const until=Date.now()+r.wait;go.disabled=true;const t=setInterval(()=>{const s=Math.ceil((until-Date.now())/1000);if(s<=0){clearInterval(t);go.disabled=false;E.textContent='Réessaie.';$('lkA').focus();return}E.textContent=`Mot de passe incorrect. Trop d'essais : attends ${s} s.`},250)}
+    else{E.textContent='Mot de passe incorrect.';$('lkA').focus()}}}
+function lockDone(){LOCKED=false;document.body.classList.remove('locked');const L=$('lock');if(L){L.classList.add('out');setTimeout(()=>{L.hidden=true;L.classList.remove('out')},350)}if(!ready)startApp()}
+function startApp(){api.get().then(r=>{if(!r)return lockShow('unlock');
   S=merge(DEF,r.state||{});povNormalize();PORT=r.port||3100;ready=true;$('ver').textContent='v'+(r.version||'1.0.0');
   push();render();
   if(S.obs.auto)obsConnect();
   api.twGet().then(t=>{TW.token=t||'';twConfigure(true)});
   setInterval(tick,250);
-});
+})}
+api.authStatus().then(s=>{if(s&&s.unlocked){LOCKED=false;document.body.classList.remove('locked');startApp()}else lockShow(s&&s.set?'unlock':'create')});
 }

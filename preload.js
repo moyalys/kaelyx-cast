@@ -1,6 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('kcs', {
   get: () => ipcRenderer.invoke('state:get'),
+  authStatus: () => ipcRenderer.invoke('auth:status'),
+  authCreate: pw => ipcRenderer.invoke('auth:create', pw),
+  authUnlock: pw => ipcRenderer.invoke('auth:unlock', pw),
+  authChange: (o, n) => ipcRenderer.invoke('auth:change', o, n),
+  authVerify: pw => ipcRenderer.invoke('auth:verify', pw),
   set: s => ipcRenderer.send('state:set', s),
   win: a => ipcRenderer.send('win', a),
   onWin: f => ipcRenderer.on('win:state', (e, m) => f(m)),

@@ -116,9 +116,9 @@ function writeToken(t) {
   const body = safeStorage.isEncryptionAvailable() ? { enc: safeStorage.encryptString(t).toString('base64') } : { token: t };
   try { fs.writeFileSync(TOKEN_FILE(), JSON.stringify(body), { mode: 0o600 }); } catch (e) {}
 }
-ipcMain.handle('twitch:get', () => readToken());
+ipcMain.handle('twitch:get', () => unlocked ? readToken() : '');
 ipcMain.on('twitch:clear', () => writeToken(''));
-ipcMain.handle('twitch:auth', (e, clientId) => {
+ipcMain.handle('twitch:auth', (e, clientId) => { if (!unlocked) return false;
   if (!/^[a-z0-9]{10,40}$/i.test(String(clientId || ''))) return false;
   twAuth = { value: crypto.randomBytes(16).toString('hex'), until: Date.now() + 10 * 60000 };
   const u = new URL('https://id.twitch.tv/oauth2/authorize');
@@ -128,7 +128,7 @@ ipcMain.handle('twitch:auth', (e, clientId) => {
   return true;
 });
 /* ---------- sons des alertes personnalisés ---------- */
-ipcMain.handle('sound:pick', async (e, t) => {
+ipcMain.handle('sound:pick', async (e, t) => { if (!unlocked) return false;
   if (!SOUND_TYPES.includes(t)) return false;
   const r = await dialog.showOpenDialog(win, { title: 'Choisir un son', filters: [{ name: 'Sons', extensions: ['mp3', 'wav', 'ogg'] }], properties: ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return false;
@@ -140,17 +140,35 @@ ipcMain.handle('sound:pick', async (e, t) => {
   fs.copyFileSync(src, path.join(soundDir(), t + ext));
   return path.basename(src);
 });
-ipcMain.handle('sound:reset', (e, t) => {
+ipcMain.handle('sound:reset', (e, t) => { if (!unlocked) return false;
   if (!SOUND_TYPES.includes(t)) return false;
   for (const x of SOUND_EXT) { try { fs.unlinkSync(path.join(soundDir(), t + x)); } catch (err) {} }
   return true;
 });
-ipcMain.handle('state:get', () => ({ state, port, version: app.getVersion() }));
+/* ---------- Mot de passe au lancement ---------- */
+const AUTH_FILE = () => path.join(app.getPath('userData'), 'auth.json');
+let unlocked = false, fails = 0, waitUntil = 0;
+const readAuth = () => { try { const a = JSON.parse(fs.readFileSync(AUTH_FILE(), 'utf8')); return a && a.hash && a.salt ? a : null; } catch (e) { return null; } };
+const hashPw = (pw, salt) => crypto.scryptSync(String(pw), Buffer.from(salt, 'base64'), 32, { N: 16384, r: 8, p: 1 }).toString('base64');
+const pwOk = pw => { const a = readAuth(); if (!a) return false; const x = Buffer.from(hashPw(pw, a.salt), 'base64'), y = Buffer.from(a.hash, 'base64'); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const savePw = pw => { const salt = crypto.randomBytes(16).toString('base64'); fs.writeFileSync(AUTH_FILE(), JSON.stringify({ salt, hash: hashPw(pw, salt) })); };
+const pwValid = pw => typeof pw === 'string' && pw.length >= 6 && pw.length <= 200;
+ipcMain.handle('auth:status', () => ({ set: !!readAuth(), unlocked, wait: Math.max(0, waitUntil - Date.now()) }));
+ipcMain.handle('auth:create', (e, pw) => { if (readAuth()) return { ok: false, err: 'exists' }; if (!pwValid(pw)) return { ok: false, err: 'short' }; savePw(pw); unlocked = true; return { ok: true }; });
+ipcMain.handle('auth:unlock', (e, pw) => {
+  const now = Date.now(); if (now < waitUntil) return { ok: false, wait: waitUntil - now };
+  if (pwOk(pw)) { unlocked = true; fails = 0; return { ok: true }; }
+  fails++; if (fails >= 3) waitUntil = now + Math.min(60000, 5000 * 2 ** (fails - 3));
+  return { ok: false, wait: Math.max(0, waitUntil - now), fails };
+});
+ipcMain.handle('auth:change', (e, oldPw, newPw) => { if (!unlocked || !pwOk(oldPw)) return { ok: false, err: 'old' }; if (!pwValid(newPw)) return { ok: false, err: 'short' }; savePw(newPw); return { ok: true }; });
+ipcMain.handle('auth:verify', (e, pw) => { const now = Date.now(); if (now < waitUntil) return { ok: false, wait: waitUntil - now }; if (unlocked && pwOk(pw)) { fails = 0; return { ok: true }; } fails++; if (fails >= 3) waitUntil = now + Math.min(60000, 5000 * 2 ** (fails - 3)); return { ok: false, wait: Math.max(0, waitUntil - now) }; });
+ipcMain.handle('state:get', () => unlocked ? ({ state, port, version: app.getVersion() }) : null);
 ipcMain.handle('update:get', () => upd);
 ipcMain.handle('sources:get', () => [...srcs.values()]);
 ipcMain.on('update:check', () => checkUpdates(true));
 ipcMain.on('update:install', () => installUpdate());
-ipcMain.on('state:set', (e, s) => { state = s; broadcast(); saveState(); });
+ipcMain.on('state:set', (e, s) => { if (!unlocked) return; state = s; broadcast(); saveState(); });
 ipcMain.on('win', (e, a) => {
   if (!win) return;
   if (a === 'min') win.minimize();
@@ -159,12 +177,12 @@ ipcMain.on('win', (e, a) => {
 });
 ipcMain.on('open', (e, u) => { if (/^https?:\/\//.test(u)) shell.openExternal(u); });
 ipcMain.on('copy', (e, t) => clipboard.writeText(String(t)));
-ipcMain.handle('cfg:export', async () => {
+ipcMain.handle('cfg:export', async () => { if (!unlocked) return false;
   const r = await dialog.showSaveDialog(win, { title: 'Exporter la configuration', defaultPath: 'kaelyx-cast.json', filters: [{ name: 'JSON', extensions: ['json'] }] });
   if (r.canceled || !r.filePath) return false;
   fs.writeFileSync(r.filePath, JSON.stringify(state, null, 2)); return true;
 });
-ipcMain.handle('cfg:import', async () => {
+ipcMain.handle('cfg:import', async () => { if (!unlocked) return false;
   const r = await dialog.showOpenDialog(win, { title: 'Importer une configuration', filters: [{ name: 'JSON', extensions: ['json'] }], properties: ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return null;
   try { return JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')); } catch (e) { return 'bad'; }
