@@ -41,7 +41,7 @@ function lSc(){const m=S.match;if(!S.layers.score||m.game==='fortnite')return'';
   const T=(t,c)=>`<div class="sb-t ${c}" style="--c:${col(t.color)}">${logo(t,60)}<div class="sb-n"><b>${esc(t.tag)}</b>${side(t)}</div><div class="sb-s">${t.score}${pips(t.score)}</div></div>`;
   return`<div class="sb">${T(m.teams[0],'a')}<div class="sb-m"><span>${esc(m.event)}</span><b>Game ${m.gameNo} · BO${m.format}</b></div>${T(m.teams[1],'b')}</div>`}
 function lFn(){if(!S.layers.score||S.match.game!=='fortnite')return'';return'<div data-fnb></div>'}
-function lLt(){if(!S.layers.lower)return'';return`<div class="lt" data-k="${S.lower.n||0}"><i></i><div><b>${esc(S.lower.title)}</b>${S.lower.sub?`<span>${esc(S.lower.sub)}</span>`:''}</div></div>`}
+function lLt(){return'<div data-lth></div>'}
 function lCs(){if(!S.layers.casters)return'';return`<div class="cs">${S.casters.filter(c=>c.name).map(c=>`<div><b>${esc(c.name)}</b><span>${esc(c.handle)}</span></div>`).join('')}</div>`}
 function lTk(){const it=S.ticker.items.filter(Boolean);if(!S.layers.ticker||!it.length)return'';
   const w=it.join('').length*16+it.length*95,dur=Math.max(8,w/(Number(S.ticker.speed)||100));
@@ -415,6 +415,23 @@ function paintDesk(){
   const a=Number(A.score)||0,b=Number(B.score)||0,sA=dkRoot.querySelector('[data-sa]'),sB=dkRoot.querySelector('[data-sb]');
   if(sA&&sB){roll(sA,a,600);roll(sB,b,600);if(dkPrev&&a>dkPrev.a)restartC(sA,'hit');if(dkPrev&&b>dkPrev.b)restartC(sB,'hit')}
   dkPrev={a,b}}
+
+/* ---------- Lower third (comme la V1) ---------- */
+let ltEl=null,ltShown=false,ltOutT=0,ltN=-1,ltMarkK='',ltName=null;
+function ltChars(t){let i=0;return String(t??'').split(' ').map(w=>`<span class="kx-w">${[...w].map(c=>`<span class="kx-ch" style="--i:${i++}">${esc(c)}</span>`).join('')}</span>`).join(' ')}
+function paintLt(){const host=st.querySelector('[data-lth]');
+  if(!host){ltEl=null;return}
+  if(!ltEl||ltEl.parentNode!==host){host.innerHTML=`<div class="vlt"><div class="lt-mark"><div class="lt-mk"></div></div><div class="lt-body"><div class="lt-name"><div class="mask"><span class="t-title"></span></div><i class="lt-edge"></i></div><div class="lt-title kx-neon-line"><span></span></div></div><div class="lt-cap" aria-hidden="true"><i></i><i></i><i></i></div></div>`;
+    ltEl=host.firstElementChild;ltShown=false;ltN=-1;ltMarkK='';ltName=null}
+  const L=S.lower||{},name=String(L.title||''),pl=(S.players||[]).find(p=>img(p.photo)&&p.name&&p.name.trim().toLowerCase()===name.trim().toLowerCase());
+  const mk=(pl?img(pl.photo):'')+'|'+(img(S.brand&&S.brand.logo)||'');
+  if(mk!==ltMarkK){ltMarkK=mk;const m=ltEl.querySelector('.lt-mk');m.classList.toggle('has-ph',!!pl);m.innerHTML=(pl?`<img class="ph" src="${img(pl.photo)}" alt="">`:'')+`<img src="${img(S.brand&&S.brand.logo)||'/img/logo.png'}" alt="">`}
+  if(name!==ltName){ltName=name;ltEl.querySelector('.lt-name .t-title').innerHTML=ltChars(name)}
+  ltEl.querySelector('.lt-title span').textContent=L.sub||'';ltEl.querySelector('.lt-title').style.display=L.sub?'':'none';
+  const on=!!(S.layers&&S.layers.lower),n=Number(L.n)||0;
+  if(on&&(!ltShown||n!==ltN)){clearTimeout(ltOutT);ltEl.classList.remove('out','in');void ltEl.offsetWidth;ltEl.classList.add('in');ltShown=true}
+  else if(!on&&ltShown){ltEl.classList.remove('in');ltEl.classList.add('out');ltShown=false;ltOutT=setTimeout(()=>ltEl&&ltEl.classList.remove('out'),900)}
+  ltN=n}
 const st=document.getElementById('st');
 function paint(){
   if(!S||!S.match)return;
@@ -422,6 +439,7 @@ function paint(){
   paintScene(FIXED[route]||((route==='tout'||route==='scenes')?S.program:''));
   paintBoard();
   paintDesk();
+  paintLt();
   alertSound();
   const L=layersFor();
   L.forEach(([k,f])=>{let el=st.querySelector(`[data-l="${k}"]`);if(!el){el=document.createElement('div');el.dataset.l=k;st.appendChild(el)}
