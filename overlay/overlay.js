@@ -97,20 +97,22 @@ async function povMount(el,c){
   el.innerHTML='<div class="pvp"></div><span class="pvn"></span>';el._pl=null;el._off=false;el._t0=Date.now();
   if(MV){el.querySelector('.pvp').innerHTML=`<div class="pve">twitch.tv/${esc(c)}</div>`;return}
   const ok=await loadTwitch();if(el._ch!==c)return;
-  if(!ok){el.querySelector('.pvp').innerHTML=`<iframe src="https://player.twitch.tv/?channel=${c}&parent=localhost&parent=127.0.0.1&muted=true&autoplay=true" allow="autoplay; fullscreen"></iframe>`;return}
+  if(!ok){el.querySelector('.pvp').innerHTML=`<iframe src="https://player.twitch.tv/?channel=${c}&parent=${location.hostname}&parent=localhost&parent=127.0.0.1&muted=true&autoplay=true" allow="autoplay; fullscreen"></iframe>`;return}
   povPlayer(el,c);
 }
 /* (re)crée le lecteur Twitch dans la POV sans toucher à la carte « hors ligne » : sert aussi à rattraper un live qui démarre */
 function povPlayer(el,c){
   const old=el.querySelector('.pvp');const box=document.createElement('div');box.className='pvp';old.replaceWith(box);box.id='tw'+Math.random().toString(36).slice(2);
   el._retry=Date.now();
-  const P=Twitch.Player,pl=new P(box.id,{channel:c,width:'100%',height:'100%',parent:['localhost','127.0.0.1'],autoplay:true,muted:true});el._pl=pl;
+  const P=Twitch.Player,par=[...new Set([location.hostname,'localhost','127.0.0.1'].filter(Boolean))];
+  const pl=new P(box.id,{channel:c,width:'100%',height:'100%',parent:par,autoplay:true,muted:true});el._pl=pl;let offEv=false;
   const on=(ev,f)=>ev&&pl.addEventListener(ev,()=>{if(el._pl===pl)f()});
-  on(P.READY,()=>{povAudio(el);try{pl.play()}catch(e){}});
+  /* prêt sans « hors ligne » de Twitch = la chaîne est en live : on retire la carte pour que le lecteur soit visible (Twitch ne lance pas un lecteur caché, ni sa pub) */
+  on(P.READY,()=>{povAudio(el);try{pl.play()}catch(e){}setTimeout(()=>{if(el._pl===pl&&!offEv){el._off=false;povCard(el,'')}},4000)});
   on(P.PLAYING,()=>{el._off=false;el._play=Date.now();povCard(el,'');povAudio(el);setTimeout(()=>povQuality(el),1500)});
   on(P.PAUSE,()=>{el._play=Date.now()});
-  on(P.OFFLINE,()=>{el._off=true;el._play=0;povCard(el,OFF_TXT)});
-  on(P.ONLINE,()=>{try{pl.play()}catch(e){}});
+  on(P.OFFLINE,()=>{offEv=true;el._off=true;el._play=0;povCard(el,OFF_TXT)});
+  on(P.ONLINE,()=>{offEv=false;el._off=false;povCard(el,'');try{pl.play()}catch(e){}});
   on(P.ENDED,()=>{try{pl.play()}catch(e){}});
   on(P.PLAYBACK_BLOCKED,()=>{try{pl.setMuted(true);pl.play()}catch(e){}setTimeout(()=>povAudio(el),800)});
 }
@@ -118,9 +120,8 @@ function povPlayer(el,c){
 const OFF_TXT='Hors ligne · la POV revient dès le début du live';
 setInterval(()=>{const now=Date.now();for(const k in povEls){const el=povEls[k],pl=el._pl;if(!el._ch)continue;
   const playing=pl&&el._play&&(()=>{try{return!pl.isPaused()&&!pl.getEnded()}catch(e){return false}})();
-  if(!playing&&!el._off&&now-(el._play||el._t0)>6000){el._off=true;povCard(el,OFF_TXT)}
-  /* hors ligne : Twitch ne prévient pas toujours quand le live démarre → on recharge le lecteur en douce (sous la carte) toutes les 20 s */
-  if(el._off&&!MV&&window.Twitch&&Twitch.Player&&now-(el._retry||0)>20000){try{pl&&pl.pause()}catch(e){}povPlayer(el,el._ch);continue}
+  /* hors ligne : Twitch ne prévient pas toujours quand le live démarre → on recharge le lecteur en douce (sous la carte) toutes les 30 s */
+  if(el._off&&!MV&&window.Twitch&&Twitch.Player&&now-(el._retry||0)>30000){try{pl&&pl.pause()}catch(e){}povPlayer(el,el._ch);continue}
   if(!pl)continue;try{if(pl.isPaused()||pl.getEnded())pl.play()}catch(e){}if(!el._off)povQuality(el)}},2000);
 /* mises en page (éditeur repris du Streampack V1) : POV, plaques, cams, logos, fond animé, transitions */
 const QLAYOUT=new URLSearchParams(location.search).get('layout');
