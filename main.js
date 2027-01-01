@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, clipboard, dialog, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, clipboard, dialog, safeStorage, globalShortcut } = require('electron');
 const crypto = require('crypto');
 const http = require('http');
 const fs = require('fs');
@@ -200,6 +200,19 @@ ipcMain.handle('auth:verify', (e, pw) => { const now = Date.now(); if (now < wai
 ipcMain.handle('state:get', () => unlocked ? ({ state, port, version: app.getVersion() }) : null);
 ipcMain.handle('update:get', () => upd);
 ipcMain.handle('sources:get', () => [...srcs.values()]);
+/* Raccourcis globaux (marchent même quand Streamlabs ou le jeu est au premier plan) */
+const HK_ALLOWED = { 'F1': 'replay', 'Shift+F1': 'replay-slow' };
+ipcMain.handle('hotkeys:set', (e, on) => {
+  globalShortcut.unregisterAll();
+  if (!unlocked || !on) return { ok: true, list: [] };
+  const fail = [];
+  for (const [acc, id] of Object.entries(HK_ALLOWED)) {
+    const ok = globalShortcut.register(acc, () => { if (win && !win.isDestroyed()) win.webContents.send('hotkey', id); });
+    if (!ok) fail.push(acc);
+  }
+  return { ok: !fail.length, fail };
+});
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {} });
 ipcMain.handle('sl:get', () => unlocked ? slRead() : '');
 ipcMain.handle('sl:set', (e, t) => { if (!unlocked) return false; slWrite(typeof t === 'string' ? t.trim().slice(0, 200) : ''); return true; });
 ipcMain.handle('rp:pickDir', async () => { if (!unlocked) return ''; const r = await dialog.showOpenDialog(win, { title: 'Dossier où Streamlabs enregistre les replays', properties: ['openDirectory'], defaultPath: (state && state.rp && state.rp.dir) || app.getPath('videos') }); return r.canceled || !r.filePaths[0] ? '' : r.filePaths[0]; });
