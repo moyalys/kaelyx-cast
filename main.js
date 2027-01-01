@@ -201,12 +201,14 @@ ipcMain.handle('state:get', () => unlocked ? ({ state, port, version: app.getVer
 ipcMain.handle('update:get', () => upd);
 ipcMain.handle('sources:get', () => [...srcs.values()]);
 /* Raccourcis globaux (marchent même quand Streamlabs ou le jeu est au premier plan) */
-const HK_ALLOWED = { 'F1': 'replay', 'Shift+F1': 'replay-slow' };
-ipcMain.handle('hotkeys:set', (e, on) => {
+const HK_IDS = ['replay', 'replay-slow', 'replay-stop'];
+const HK_RE = /^(Shift\+|Control\+|Alt\+)?F([1-9]|1[0-2])$/;
+ipcMain.handle('hotkeys:set', (e, on, map) => {
   globalShortcut.unregisterAll();
   if (!unlocked || !on) return { ok: true, list: [] };
-  const fail = [];
-  for (const [acc, id] of Object.entries(HK_ALLOWED)) {
+  const fail = [], seen = new Set();
+  for (const [id, acc] of Object.entries(map || { replay: 'F1', 'replay-slow': 'Shift+F1' })) {
+    if (!HK_IDS.includes(id) || typeof acc !== 'string' || !HK_RE.test(acc) || seen.has(acc)) continue; seen.add(acc);
     const ok = globalShortcut.register(acc, () => { if (win && !win.isDestroyed()) win.webContents.send('hotkey', id); });
     if (!ok) fail.push(acc);
   }

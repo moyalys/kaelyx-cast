@@ -30,6 +30,6 @@ contextBridge.exposeInMainWorld('kcs', {
   twAuth: id => ipcRenderer.invoke('twitch:auth', id),
   twClear: () => ipcRenderer.send('twitch:clear'),
   onTwToken: f => ipcRenderer.on('twitch:token', (e, t) => f(t)),
-  hkSet: on => ipcRenderer.invoke('hotkeys:set', on),
+  hkSet: (on, map) => ipcRenderer.invoke('hotkeys:set', on, map),
   onHotkey: f => ipcRenderer.on('hotkey', (e, id) => f(id))
 });

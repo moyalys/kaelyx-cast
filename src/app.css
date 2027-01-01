@@ -551,3 +551,10 @@ body.locked .tb-s,body.locked .updb,body.locked #obsChip{visibility:hidden}
 .slr>i{width:22px;height:22px;display:grid;place-items:center;font:800 12px/1 Inter,system-ui,sans-serif;font-style:normal;flex:none}
 .slr.ok>i{background:var(--v);color:#fff}.slr.no>i{background:#f3f1f1;color:#18181b}
 .slr b{width:170px;flex:none}.slr span{color:var(--mu);word-break:break-all}.slr em{font-style:normal;opacity:.7}
+/* Onglet Raccourcis */
+.hkl{display:flex;flex-direction:column;gap:8px}.hkl.off{opacity:.45;pointer-events:none}
+.hkr{display:flex;align-items:center;gap:16px;padding:12px 14px;background:#1d1d21;outline:1px solid #2b2b31}
+.hkr.bad{outline-color:#ff8a8a}
+.hkr b{display:block;font-size:15px;margin-bottom:3px}.hkr span{color:var(--mu);font-size:13px}
+.hkr select{width:190px;flex:none}
+.hkr .grow{flex:1;min-width:0}
