@@ -80,7 +80,7 @@ const chan=c=>{c=String(c||'').trim().replace(/^@/,'').replace(/^https?:\/\/(www
 function loadTwitch(){if(twReady)return twReady;twReady=new Promise(res=>{const s=document.createElement('script');s.src='https://player.twitch.tv/js/embed/v1.js';s.onload=()=>res(!!(window.Twitch&&Twitch.Player));s.onerror=()=>{twReady=null;res(false)};document.head.appendChild(s)});return twReady}
 function povAudio(el){/* qui on entend + volume du joueur, sans recharger */
   const P=S.pov||{},p=el._p||{},who=P.audio||'main';
-  const heard=!PREVIEW&&!el._park&&(who==='all'||(who==='main'&&el._main));
+  const heard=!PREVIEW&&!el._park&&!el._blocked&&(who==='all'||(who==='main'&&el._main));
   const vol=Math.max(0,Math.min(1,(p.vol==null?100:Number(p.vol))/100));
   try{if(el._pl){el._pl.setMuted(!heard||p.mute===true);el._pl.setVolume(vol)}}catch(e){}
 }
@@ -114,15 +114,21 @@ function povPlayer(el,c){
   on(P.OFFLINE,()=>{offEv=true;el._off=true;el._play=0;povCard(el,OFF_TXT)});
   on(P.ONLINE,()=>{offEv=false;el._off=false;povCard(el,'');try{pl.play()}catch(e){}});
   on(P.ENDED,()=>{try{pl.play()}catch(e){}});
-  on(P.PLAYBACK_BLOCKED,()=>{try{pl.setMuted(true);pl.play()}catch(e){}setTimeout(()=>povAudio(el),800)});
+  /* le navigateur refuse la lecture avec le son : on repart en muet (le son revient au premier clic ou touche dans la page) */
+  on(P.PLAYBACK_BLOCKED,()=>{el._blocked=true;try{pl.setMuted(true);pl.play()}catch(e){}});
 }
+/* premier clic ou touche dans la page : le navigateur autorise le son, on le remet */
+for(const ev of['pointerdown','keydown'])addEventListener(ev,()=>{for(const k in povEls){const el=povEls[k];if(!el._blocked)continue;el._blocked=false;povAudio(el);try{el._pl&&el._pl.play()}catch(e){}}},true);
 /* surveillance : relance automatique, et carte « hors ligne » si le live ne démarre pas */
 const OFF_TXT='Hors ligne · la POV revient dès le début du live';
 setInterval(()=>{const now=Date.now();for(const k in povEls){const el=povEls[k],pl=el._pl;if(!el._ch)continue;
   const playing=pl&&el._play&&(()=>{try{return!pl.isPaused()&&!pl.getEnded()}catch(e){return false}})();
   /* hors ligne : Twitch ne prévient pas toujours quand le live démarre → on recharge le lecteur en douce (sous la carte) toutes les 30 s */
   if(el._off&&!MV&&window.Twitch&&Twitch.Player&&now-(el._retry||0)>30000){try{pl&&pl.pause()}catch(e){}povPlayer(el,el._ch);continue}
-  if(!pl)continue;try{if(pl.isPaused()||pl.getEnded())pl.play()}catch(e){}if(!el._off)povQuality(el)}},2000);
+  if(!pl)continue;try{if(pl.isPaused()||pl.getEnded()){
+    /* en pause depuis plus de 3 s (bouton lecture au milieu) : lecture refusée avec le son → on relance en muet */
+    if(!el._pz)el._pz=now;else if(now-el._pz>3000&&!el._off){el._blocked=true;pl.setMuted(true);el._pz=now}
+    pl.play()}else el._pz=0}catch(e){}if(!el._off)povQuality(el)}},2000);
 /* mises en page (éditeur repris du Streampack V1) : POV, plaques, cams, logos, fond animé, transitions */
 const QLAYOUT=new URLSearchParams(location.search).get('layout');
 const byId=id=>(S.players||[]).find(p=>p.id===id&&p.povOn!==false);

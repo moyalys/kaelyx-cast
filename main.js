@@ -1,4 +1,6 @@
 const { app, BrowserWindow, ipcMain, shell, clipboard, dialog, safeStorage, globalShortcut } = require('electron');
+/* les lecteurs (POV, vidéos) démarrent seuls, même avec le son, comme dans Streamlabs */
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 const crypto = require('crypto');
 const http = require('http');
 const fs = require('fs');
