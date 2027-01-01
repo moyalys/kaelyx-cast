@@ -98,7 +98,12 @@ async function povMount(el,c){
   if(MV){el.querySelector('.pvp').innerHTML=`<div class="pve">twitch.tv/${esc(c)}</div>`;return}
   const ok=await loadTwitch();if(el._ch!==c)return;
   if(!ok){el.querySelector('.pvp').innerHTML=`<iframe src="https://player.twitch.tv/?channel=${c}&parent=localhost&parent=127.0.0.1&muted=true&autoplay=true" allow="autoplay; fullscreen"></iframe>`;return}
-  const box=el.querySelector('.pvp');box.id='tw'+Math.random().toString(36).slice(2);
+  povPlayer(el,c);
+}
+/* (re)crée le lecteur Twitch dans la POV sans toucher à la carte « hors ligne » : sert aussi à rattraper un live qui démarre */
+function povPlayer(el,c){
+  const old=el.querySelector('.pvp');const box=document.createElement('div');box.className='pvp';old.replaceWith(box);box.id='tw'+Math.random().toString(36).slice(2);
+  el._retry=Date.now();
   const P=Twitch.Player,pl=new P(box.id,{channel:c,width:'100%',height:'100%',parent:['localhost','127.0.0.1'],autoplay:true,muted:true});el._pl=pl;
   const on=(ev,f)=>ev&&pl.addEventListener(ev,()=>{if(el._pl===pl)f()});
   on(P.READY,()=>{povAudio(el);try{pl.play()}catch(e){}});
@@ -114,6 +119,8 @@ const OFF_TXT='Hors ligne · la POV revient dès le début du live';
 setInterval(()=>{const now=Date.now();for(const k in povEls){const el=povEls[k],pl=el._pl;if(!el._ch)continue;
   const playing=pl&&el._play&&(()=>{try{return!pl.isPaused()&&!pl.getEnded()}catch(e){return false}})();
   if(!playing&&!el._off&&now-(el._play||el._t0)>6000){el._off=true;povCard(el,OFF_TXT)}
+  /* hors ligne : Twitch ne prévient pas toujours quand le live démarre → on recharge le lecteur en douce (sous la carte) toutes les 20 s */
+  if(el._off&&!MV&&window.Twitch&&Twitch.Player&&now-(el._retry||0)>20000){try{pl&&pl.pause()}catch(e){}povPlayer(el,el._ch);continue}
   if(!pl)continue;try{if(pl.isPaused()||pl.getEnded())pl.play()}catch(e){}if(!el._off)povQuality(el)}},2000);
 /* mises en page (éditeur repris du Streampack V1) : POV, plaques, cams, logos, fond animé, transitions */
 const QLAYOUT=new URLSearchParams(location.search).get('layout');
