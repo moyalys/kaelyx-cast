@@ -182,12 +182,15 @@ ipcMain.handle('sound:reset', (e, t) => { if (!unlocked) return false;
 /* ---------- Mot de passe au lancement ---------- */
 const AUTH_FILE = () => path.join(app.getPath('userData'), 'auth.json');
 let unlocked = false, fails = 0, waitUntil = 0;
-const readAuth = () => { try { const a = JSON.parse(fs.readFileSync(AUTH_FILE(), 'utf8')); return a && a.hash && a.salt ? a : null; } catch (e) { return null; } };
-const hashPw = (pw, salt) => crypto.scryptSync(String(pw), Buffer.from(salt, 'base64'), 32, { N: 16384, r: 8, p: 1 }).toString('base64');
-const pwOk = pw => { const a = readAuth(); if (!a) return false; const x = Buffer.from(hashPw(pw, a.salt), 'base64'), y = Buffer.from(a.hash, 'base64'); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+// Mot de passe unique défini par MoyaLys (DEFINIR-MOT-DE-PASSE.bat) : il est livré avec l'appli et passe avant tout mot de passe local.
+const readMaster = () => { try { const a = JSON.parse(fs.readFileSync(path.join(__dirname, 'src', 'master-pass.json'), 'utf8')); return a && a.hash && a.salt ? a : null; } catch (e) { return null; } };
+const readLocal = () => { try { const a = JSON.parse(fs.readFileSync(AUTH_FILE(), 'utf8')); return a && a.hash && a.salt ? a : null; } catch (e) { return null; } };
+const readAuth = () => readMaster() || readLocal();
+const hashPw = (pw, salt, a) => { const N = (a && a.N) || 16384, r = (a && a.r) || 8, p = (a && a.p) || 1; return crypto.scryptSync(String(pw), Buffer.from(salt, 'base64'), 32, { N, r, p, maxmem: 128 * N * r * 2 }).toString('base64'); };
+const pwOk = pw => { const a = readAuth(); if (!a) return false; const x = Buffer.from(hashPw(pw, a.salt, a), 'base64'), y = Buffer.from(a.hash, 'base64'); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const savePw = pw => { const salt = crypto.randomBytes(16).toString('base64'); fs.writeFileSync(AUTH_FILE(), JSON.stringify({ salt, hash: hashPw(pw, salt) })); };
 const pwValid = pw => typeof pw === 'string' && pw.length >= 6 && pw.length <= 200;
-ipcMain.handle('auth:status', () => ({ set: !!readAuth(), unlocked, wait: Math.max(0, waitUntil - Date.now()) }));
+ipcMain.handle('auth:status', () => ({ set: !!readAuth(), master: !!readMaster(), unlocked, wait: Math.max(0, waitUntil - Date.now()) }));
 ipcMain.handle('auth:create', (e, pw) => { if (readAuth()) return { ok: false, err: 'exists' }; if (!pwValid(pw)) return { ok: false, err: 'short' }; savePw(pw); unlocked = true; return { ok: true }; });
 ipcMain.handle('auth:unlock', (e, pw) => {
   const now = Date.now(); if (now < waitUntil) return { ok: false, wait: waitUntil - now };
@@ -195,7 +198,7 @@ ipcMain.handle('auth:unlock', (e, pw) => {
   fails++; if (fails >= 3) waitUntil = now + Math.min(60000, 5000 * 2 ** (fails - 3));
   return { ok: false, wait: Math.max(0, waitUntil - now), fails };
 });
-ipcMain.handle('auth:change', (e, oldPw, newPw) => { if (!unlocked || !pwOk(oldPw)) return { ok: false, err: 'old' }; if (!pwValid(newPw)) return { ok: false, err: 'short' }; savePw(newPw); return { ok: true }; });
+ipcMain.handle('auth:change', (e, oldPw, newPw) => { if (readMaster()) return { ok: false, err: 'master' }; if (!unlocked || !pwOk(oldPw)) return { ok: false, err: 'old' }; if (!pwValid(newPw)) return { ok: false, err: 'short' }; savePw(newPw); return { ok: true }; });
 ipcMain.handle('auth:verify', (e, pw) => { const now = Date.now(); if (now < waitUntil) return { ok: false, wait: waitUntil - now }; if (unlocked && pwOk(pw)) { fails = 0; return { ok: true }; } fails++; if (fails >= 3) waitUntil = now + Math.min(60000, 5000 * 2 ** (fails - 3)); return { ok: false, wait: Math.max(0, waitUntil - now) }; });
 ipcMain.handle('state:get', () => unlocked ? ({ state, port, version: app.getVersion() }) : null);
 ipcMain.handle('update:get', () => upd);
