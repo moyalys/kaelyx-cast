@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Source POV — KAELYX CAST STUDIO</title>
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}#v,#v iframe,#v canvas{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}</style>
+</head><body>
+<!-- Fenêtre cachée de l'application : le live d'un joueur en plein cadre (lecteur officiel Twitch), capturé pour le relais.
+     Le son est coupé sur le PC : seule la capture l'entend. -->
+<div id="v"></div>
+<script>
+const q = new URLSearchParams(location.search), CH = q.get('c') || '', H = Number(q.get('h')) || 720;
+const box = document.getElementById('v');
+let player = null, stuck = 0, offline = false, offlineAt = 0;
+function loadTwitch() { return new Promise(ok => { if (window.Twitch && Twitch.Player) return ok();
+  const s = document.createElement('script'); s.src = 'https://player.twitch.tv/js/embed/v1.js'; s.onload = ok; s.onerror = ok; document.head.appendChild(s); }); }
+// Qualité Twitch la plus proche du relais (inutile de télécharger du 1080p pour un relais en 720p)
+function pickQuality() { try {
+  const qs = player.getQualities() || [], h = g => g === 'chunked' ? 99999 : parseInt(g, 10) || 0;
+  const src = qs.find(x => x.group === 'chunked');
+  const fit = qs.map(x => x.group).filter(g => g && g !== 'auto' && h(g) <= H).sort((a, b) => h(b) - h(a))[0];
+  const want = src && parseInt(src.name, 10) <= H ? 'chunked' : fit;
+  if (want && player.getQuality() !== want) player.setQuality(want);
+} catch (e) {} }
+/* Mode démo (tests uniquement) : image animée et son de test, sans Twitch */
+function demo() {
+  const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720; box.appendChild(cv);
+  const g = cv.getContext('2d'); let n = 0;
+  (function draw() { n++; g.fillStyle = `hsl(${n % 360},60%,30%)`; g.fillRect(0, 0, 1280, 720); g.fillStyle = '#fff'; g.font = '120px sans-serif'; g.fillText('DEMO ' + n, 200, 400); requestAnimationFrame(draw); })();
+  try { const ac = new AudioContext(), o = ac.createOscillator(); o.frequency.value = 440; o.connect(ac.destination); o.start(); ac.resume(); } catch (e) {}
+  window.kxKick = () => 'ok';
+}
+async function build() {
+  box.innerHTML = ''; player = null; stuck = 0; offline = false;
+  if (q.has('demo')) return demo();
+  await loadTwitch();
+  const inner = document.createElement('div'); inner.id = 'tw' + Date.now(); inner.style.cssText = 'position:absolute;inset:0'; box.appendChild(inner);
+  if (!(window.Twitch && Twitch.Player)) { inner.innerHTML = `<iframe src="https://player.twitch.tv/?channel=${encodeURIComponent(CH)}&parent=${location.hostname}&muted=false&autoplay=true" allow="autoplay; fullscreen"></iframe>`; return; }
+  const P = Twitch.Player, me = new P(inner.id, { channel: CH, width: '100%', height: '100%', parent: [location.hostname], autoplay: true, muted: false });
+  player = me;
+  const on = (ev, fn) => ev && me.addEventListener(ev, () => { if (player === me) fn(); });
+  on(P.READY, () => kxKick());
+  on(P.PLAYING, () => { stuck = 0; offline = false; kxKick(); setTimeout(pickQuality, 1500); });
+  on(P.OFFLINE, () => { offline = true; offlineAt = Date.now(); });
+  on(P.ONLINE, () => { offline = false; try { me.play(); } catch (e) {} });
+  on(P.ENDED, () => { try { me.play(); } catch (e) {} });
+  on(P.PLAYBACK_BLOCKED, () => { try { me.setMuted(true); me.play(); } catch (e) {} });
+}
+/* Appelé toutes les 5 s par l'application : son au maximum dans la capture, lecture relancée si elle est en pause.
+   Réponse : 'ok' (live qui tourne) | 'retry' | 'offline' | 'rebuilt' */
+window.kxKick = () => { try {
+  if (!player) return 'retry';
+  player.setMuted(false); player.setVolume(1);
+  if (!player.isPaused() && !(player.getEnded && player.getEnded())) { stuck = 0; offline = false; pickQuality(); return 'ok'; }
+  if (offline) { if (Date.now() - offlineAt > 60000) { build(); return 'rebuilt'; } return 'offline'; } // filet de sécurité : lecteur recréé chaque minute
+  player.play();
+  if (++stuck >= 18) { build(); return 'rebuilt'; } // 90 s sans lecture : lecteur recréé
+  return 'retry';
+} catch (e) { return 'retry'; } };
+build();
+</script>
+</body></html>

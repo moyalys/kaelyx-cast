@@ -13,6 +13,7 @@ let quitting = false;
 let booting = true; // pendant la fenêtre de mise à jour : ne pas quitter quand elle se ferme
 
 let win = null;
+let relay = null; // relais des POV (src/povrelay.js), créé au démarrage
 let state = null;
 let port = 3100; // 3000 reste libre pour le Streampack Kaelyx
 const clients = new Set();
@@ -67,6 +68,7 @@ function serve(req, res) {
     });
     return;
   }
+  if (p.startsWith('/relay/')) return serveRelay(req, res, p);
   const rv = p.match(/^\/rpfile\/([^/]+)$/);
   if (rv) return serveReplay(req, res, decodeURIComponent(rv[1]));
   if (p === '/state') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(state || {})); }
@@ -92,6 +94,30 @@ function startServer(p, tries = 0) {
   });
 }
 
+/* ---------- relais des POV : les sources POV demandent l'image de l'appli (WebRTC local, ce PC seulement) ---------- */
+function serveRelay(req, res, p) {
+  const ip = String(req.socket.remoteAddress || '');
+  const json = (code, o) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+  if (!/^(::1|127\.|::ffff:127\.)/.test(ip)) return json(403, { error: 'ce PC seulement' });
+  if (!relay) return json(503, { error: 'relais indisponible' });
+  if (req.method !== 'POST') return json(405, {});
+  let body = '';
+  req.on('data', c => { body += c; if (body.length > 2e5) req.destroy(); });
+  req.on('end', async () => {
+    let b = {}; try { b = JSON.parse(body); } catch (e) {}
+    const id = String(b.id || ''), cid = String(b.cid || '');
+    if (p === '/relay/ping') return json(200, relay.ping((Array.isArray(b.ids) ? b.ids : []).map(String).filter(x => /^[\w-]{1,40}$/.test(x)).slice(0, 12)));
+    if (!/^[\w-]{1,40}$/.test(cid)) return json(400, { error: 'source' });
+    if (p === '/relay/close') { relay.close(cid); return json(200, { ok: true }); }
+    if (p === '/relay/offer') {
+      if (!/^[\w-]{1,40}$/.test(id) || typeof b.sdp !== 'string') return json(400, { error: 'offre' });
+      try { return json(200, { sdp: await relay.offer(id, cid, b.sdp) }); }
+      catch (e) { return json(e.code || 500, { error: e.message }); }
+    }
+    json(404, {});
+  });
+}
+
 /* ---------- fenêtre ---------- */
 function createWindow() {
   win = new BrowserWindow({
@@ -103,6 +129,8 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
   win.on('maximize', () => win.webContents.send('win:state', true));
   win.on('unmaximize', () => win.webContents.send('win:state', false));
+  // les fenêtres cachées des POV ne gardent pas l'appli ouverte : fermer la fenêtre principale quitte tout
+  win.on('closed', () => { win = null; try { relay && relay.destroy(); } catch (e) {} if (!booting) app.quit(); });
 }
 
 /* ---------- Twitch : jeton chiffré par Windows (DPAPI) ---------- */
@@ -219,7 +247,7 @@ ipcMain.handle('hotkeys:set', (e, on, map) => {
   }
   return { ok: !fail.length, fail };
 });
-app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {} });
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch (e) {} try { relay && relay.destroy(); } catch (e) {} });
 ipcMain.handle('sl:get', () => unlocked ? slRead() : '');
 ipcMain.handle('sl:set', (e, t) => { if (!unlocked) return false; slWrite(typeof t === 'string' ? t.trim().slice(0, 200) : ''); return true; });
 ipcMain.handle('rp:pickDir', async () => { if (!unlocked) return ''; const r = await dialog.showOpenDialog(win, { title: 'Dossier où Streamlabs enregistre les replays', properties: ['openDirectory'], defaultPath: (state && state.rp && state.rp.dir) || app.getPath('videos') }); return r.canceled || !r.filePaths[0] ? '' : r.filePaths[0]; });
@@ -233,7 +261,7 @@ ipcMain.handle('stinger:save', async () => {
 });
 ipcMain.on('update:check', () => checkUpdates(true));
 ipcMain.on('update:install', () => installUpdate());
-ipcMain.on('state:set', (e, s) => { if (!unlocked) return; state = s; broadcast(); saveState(); });
+ipcMain.on('state:set', (e, s) => { if (!unlocked) return; state = s; broadcast(); saveState(); if (relay) relay.onState(); });
 ipcMain.on('win', (e, a) => {
   if (!win) return;
   if (a === 'min') win.minimize();
@@ -369,6 +397,7 @@ else {
     loadState();
     const srv = await startServer(3100);
     if (!srv) dialog.showErrorBox(APP_NAME, 'Impossible de démarrer le serveur des overlays (ports 3100 à 3110 occupés).');
+    try { relay = require('./src/povrelay.js')({ getState: () => state, getPort: () => port }); } catch (e) { console.error('[relais POV]', e); }
     createWindow();
     booting = false;
     win.webContents.once('did-finish-load', () => setupUpdates());

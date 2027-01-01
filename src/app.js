@@ -24,7 +24,7 @@ const DEF={
   socials:{twitch:'kaelyx_esport',x:'@kaelyxesport',youtube:'@KaelyxEsport',tiktok:'@kaelyx_esport',discord:'discord.gg/jqdKguhnqK'},
   org:'KAELYX ESPORT',
   players:[{id:'p1',name:'Yayaz',role:'Joueur',twitch:''},{id:'p2',name:'Cherot',role:'Joueur',twitch:''},{id:'p3',name:'Haku',role:'Joueur',twitch:''}],
-  pov:{visible:true,layout:'duo',main:0,slots:[],layouts:[],transition:'logo',stingDur:2.65,audio:'main',qMain:'chunked',qSmall:'480p30',preload:true},
+  pov:{visible:true,layout:'duo',main:0,slots:[],layouts:[],transition:'logo',stingDur:2.65,audio:'main',qMain:'chunked',qSmall:'480p30',preload:true,relay:true,relayQ:'720'},
   fx:{stinger:0,logo:0,stingerDur:1.6,logoDur:2.65,alertDur:6,alert:null,stingerObs:''},
   sponsors:{visible:false,interval:8,items:[],shotDur:8,shot:null},
   goal:{visible:false,label:'Objectif subs',cur:0,max:50,kind:'subs'},
@@ -558,9 +558,10 @@ P.pov0=()=>{const n=povSlotCount(povLive()),opts=[['','— aucun —'],...povPl(
    ${S.pov.transition==='logo'?F('Durée de la transition logo (secondes)','pov.stingDur','type="number" min="0.5" max="8" step="0.05" data-num'):''}</div>
   <div class="btns">${B('Jouer l\'animation logo','logoAnim','','v2')}<span class="hint" style="margin:0;align-self:center">Par exemple avant un replay ou un moment fort.</span></div>`,SW('pov.visible','Afficher les POV'))};
 P.pov2=()=>card('Son & image des POV',`<div class="row">${SEL('Qui on entend','pov.audio',[['main','POV principale seulement'],['all','Toutes les POV'],['none','Aucune (muettes)']])}
-   ${SEL('Qualité de la POV principale','pov.qMain',[['chunked','Source (jusqu\'à 1080p60)'],['1080p60','1080p'],['720p60','720p 60 i/s'],['720p30','720p 30 i/s'],['auto','Automatique']])}
-   ${SEL('Qualité des petites POV','pov.qSmall',[['480p30','480p (conseillé)'],['360p30','360p (plus léger)'],['720p30','720p'],['auto','Automatique']])}</div>
-  <div class="btns" style="margin-bottom:16px">${SW('pov.preload','Précharger les joueurs (passage en grand instantané, 6 max)')}</div>
+   ${S.pov.relay!==false?SEL('Qualité des POV','pov.relayQ',[['720','720p · 30 i/s (léger, conseillé)'],['720-60','720p · 60 i/s'],['1080','1080p · 30 i/s'],['1080-60','1080p · 60 i/s (PC puissant)']])
+   :SEL('Qualité de la POV principale','pov.qMain',[['chunked','Source (jusqu\'à 1080p60)'],['1080p60','1080p'],['720p60','720p 60 i/s'],['720p30','720p 30 i/s'],['auto','Automatique']])+SEL('Qualité des petites POV','pov.qSmall',[['480p30','480p (conseillé)'],['360p30','360p (plus léger)'],['720p30','720p'],['auto','Automatique']])}</div>
+  <div class="btns" style="margin-bottom:6px">${SW('pov.relay','Relais de l\'appli (les POV démarrent toutes seules dans Streamlabs, comme la V1)')}${SW('pov.preload','Précharger les joueurs (passage en grand instantané, 6 max)')}</div>
+  <p class="hint" style="margin:0 0 16px">${S.pov.relay!==false?'L\'appli lit chaque POV affichée dans une fenêtre cachée et l\'envoie à Streamlabs. Si ça saccade, reste en 720p · 30 i/s. Garde l\'appli ouverte pendant le cast.':'Sans relais, Streamlabs lit Twitch directement : Twitch peut demander un clic sur le bouton lecture.'}</p>
   ${povPl().length?S.players.map((p,i)=>{if(p.povOn===false)return'';const v=p.vol==null?100:p.vol,c=twChan(p.twitch);return`<div class="snd"><b>${esc(p.name)}</b>${SW('players.'+i+'.mute','Couper')}
    <label class="vol"><input type="range" min="0" max="100" data-num data-b="players.${i}.vol" value="${v}" data-vl="pv-${i}" aria-label="Volume ${esc(p.name)}"><span id="pv-${i}">${v} %</span></label>
    <span class="mu" style="font-size:13px">${c?'twitch.tv/'+esc(c):'Twitch non renseigné'}</span><small>Le volume et la coupure s'appliquent sans recharger la vidéo</small></div>`}).join(''):'<p class="hint">Aucun joueur pour l\'instant.</p>'}

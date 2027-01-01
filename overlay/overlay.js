@@ -83,6 +83,7 @@ function povAudio(el){/* qui on entend + volume du joueur, sans recharger */
   const heard=!PREVIEW&&!el._park&&!el._blocked&&(who==='all'||(who==='main'&&el._main));
   const vol=Math.max(0,Math.min(1,(p.vol==null?100:Number(p.vol))/100));
   try{if(el._pl){el._pl.setMuted(!heard||p.mute===true);el._pl.setVolume(vol)}}catch(e){}
+  const v=el._rv;if(v){v.volume=vol;const m=!heard||p.mute===true||el._rvMute;if(v.muted!==m)v.muted=m}
 }
 function povQuality(el){const P=S.pov||{},want=el._park?'160p30':el._main?(P.qMain||'chunked'):(P.qSmall||'480p30');
   try{const pl=el._pl;if(!pl)return;const qs=pl.getQualities()||[];if(!qs.length)return;
@@ -94,8 +95,13 @@ function povCard(el,txt){let c=el.querySelector('.pvo');if(!txt){if(c)c.remove()
   const u=img(S.brand.logo)||'/img/logo.png';c.innerHTML=`<img src="${u}" alt=""><b></b><span></span>`;c.querySelector('b').textContent=(el._p||{}).name||'';c.querySelector('span').textContent=txt}
 const MV=new URLSearchParams(location.search).has('mv');
 async function povMount(el,c){
-  el.innerHTML='<div class="pvp"></div><span class="pvn"></span>';el._pl=null;el._off=false;el._t0=Date.now();
+  rlStop(el);el.innerHTML='<div class="pvp"></div><span class="pvn"></span>';el._pl=null;el._off=false;el._t0=Date.now();
   if(MV){el.querySelector('.pvp').innerHTML=`<div class="pve">twitch.tv/${esc(c)}</div>`;return}
+  if(RELAY.on&&(S.pov||{}).relay!==false){rlStart(el);return}
+  povDirect(el,c);
+}
+/* secours : lecteur Twitch directement dans la source (si le relais de l'appli ne répond pas) */
+async function povDirect(el,c){
   const ok=await loadTwitch();if(el._ch!==c)return;
   if(!ok){el.querySelector('.pvp').innerHTML=`<iframe src="https://player.twitch.tv/?channel=${c}&parent=${location.hostname}&parent=localhost&parent=127.0.0.1&muted=true&autoplay=true" allow="autoplay; fullscreen"></iframe>`;return}
   povPlayer(el,c);
@@ -117,8 +123,46 @@ function povPlayer(el,c){
   /* le navigateur refuse la lecture avec le son : on repart en muet (le son revient au premier clic ou touche dans la page) */
   on(P.PLAYBACK_BLOCKED,()=>{el._blocked=true;try{pl.setMuted(true);pl.play()}catch(e){}});
 }
+/* ---------- Relais de l'appli (comme la V1) : l'appli lit le live dans une fenêtre cachée et envoie l'image ici.
+   La source reçoit une simple vidéo : elle démarre toute seule, sans clic, même dans Streamlabs. ---------- */
+const RELAY={on:!MV,fails:0};
+const rlCid=()=>'c'+Math.random().toString(36).slice(2,12);
+const rlPost=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+function rlStop(el){if(el._pc){try{el._pc.close()}catch(e){}if(el._cid)rlPost('/relay/close',{cid:el._cid}).catch(()=>{})}el._pc=null;el._rv=null;el._rl=false;el._rlBusy=false}
+function rlStart(el){el._rl=true;el._rlAt=0;el._roff=false;const v=document.createElement('video');v.className='rlv';v.autoplay=true;v.playsInline=true;v.muted=true;
+  el.querySelector('.pvp').appendChild(v);el._rv=v;el._rvMute=false;povAudio(el);rlConnect(el)}
+const rlIce=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete')ok()});setTimeout(ok,1500)});
+async function rlConnect(el){
+  if(!el._rl||el._rlBusy||el._park||!el._p)return;el._rlBusy=true;el._rlAt=Date.now();
+  const ch=el._ch,cid=el._cid=rlCid();let pc=null;
+  try{if(el._pc){try{el._pc.close()}catch(e){}}
+    pc=el._pc=new RTCPeerConnection({iceServers:[]});
+    pc.addTransceiver('video',{direction:'recvonly'});pc.addTransceiver('audio',{direction:'recvonly'});
+    pc.ontrack=ev=>{const v=el._rv;if(!v||el._pc!==pc)return;if(v.srcObject!==ev.streams[0])v.srcObject=ev.streams[0];rlPlay(el)};
+    pc.onconnectionstatechange=()=>{if(el._pc===pc&&/failed|closed/.test(pc.connectionState)){el._pc=null;setTimeout(()=>rlConnect(el),1500)}};
+    await pc.setLocalDescription(await pc.createOffer());await rlIce(pc);
+    const r=await rlPost('/relay/offer',{id:el._p.id,cid,sdp:pc.localDescription.sdp});
+    if(el._ch!==ch||el._pc!==pc)return;
+    if(r.status===403||r.status===503||r.status===405){RELAY.on=false;throw new Error('off')}
+    if(!r.ok){el._pc=null;try{pc.close()}catch(e){}setTimeout(()=>{el._rlBusy=false;rlConnect(el)},2000);return}
+    const j=await r.json();await pc.setRemoteDescription({type:'answer',sdp:j.sdp});RELAY.fails=0;
+  }catch(e){try{pc&&pc.close()}catch(x){}if(el._pc===pc)el._pc=null;
+    if(!RELAY.on||++RELAY.fails>=4){RELAY.on=false;for(const k in povEls){const x=povEls[k];if(x._rl){rlStop(x);x.querySelector('.pvp').innerHTML='';povDirect(x,x._ch)}}}
+    else setTimeout(()=>{el._rlBusy=false;rlConnect(el)},2000);return}
+  el._rlBusy=false}
+function rlPlay(el){const v=el._rv;if(!v||!v.paused)return;v.play().catch(()=>{el._rvMute=true;v.muted=true;v.play().catch(()=>{})})}
+/* état des POV relayées toutes les 3 s : « Hors ligne » seulement si Twitch le dit, lecture relancée si besoin */
+setInterval(async()=>{if(!RELAY.on)return;const ids=[],now=Date.now();
+  for(const k in povEls){const el=povEls[k];if(!el._rl||!el._p)continue;
+    if(el._park){if(el._pc&&now-(el._parkAt||now)>20000){try{el._pc.close()}catch(e){}el._pc=null;rlPost('/relay/close',{cid:el._cid}).catch(()=>{})}continue}
+    ids.push(el._p.id);rlPlay(el);
+    if(!el._pc&&!el._rlBusy)rlConnect(el)}
+  if(!ids.length)return;
+  try{const r=await rlPost('/relay/ping',{ids});if(!r.ok)return;const st=await r.json();
+    for(const k in povEls){const el=povEls[k];if(!el._rl||!el._p||!(el._p.id in st))continue;
+      const off=st[el._p.id]==='offline';if(off!==!!el._roff){el._roff=off;povCard(el,off?OFF_TXT:'')}}}catch(e){}},3000);
 /* premier clic ou touche dans la page : le navigateur autorise le son, on le remet */
-for(const ev of['pointerdown','keydown'])addEventListener(ev,()=>{for(const k in povEls){const el=povEls[k];if(!el._blocked)continue;el._blocked=false;povAudio(el);try{el._pl&&el._pl.play()}catch(e){}}},true);
+for(const ev of['pointerdown','keydown'])addEventListener(ev,()=>{for(const k in povEls){const el=povEls[k];if(el._rvMute){el._rvMute=false;povAudio(el)}if(!el._blocked)continue;el._blocked=false;povAudio(el);try{el._pl&&el._pl.play()}catch(e){}}},true);
 /* surveillance : relance automatique, et carte « hors ligne » si le live ne démarre pas */
 const OFF_TXT='Hors ligne · la POV revient dès le début du live';
 setInterval(()=>{const now=Date.now();for(const k in povEls){const el=povEls[k],pl=el._pl;if(!el._ch)continue;
@@ -164,6 +208,8 @@ function paintPov(){
   /* « Animation logo (POV) » de la régie : la même vidéo */
   const lg=Number(S.fx&&S.fx.logo)||0;if(lg!==lastLogo){lastLogo=lg;if(Date.now()-lg<3000)playSting(S.fx.logoDur)}
   const P=S.pov||{},tgt=povTarget();if(!tgt)return;
+  /* relais activé / désactivé dans l'appli : les POV sont relancées dans le bon mode */
+  const rw=P.relay!==false;if(RELAY.want!==undefined&&RELAY.want!==rw){for(const k in povEls){const el=povEls[k];if(el._ch){const c=el._ch;el._pl=null;povMount(el,c)}}}RELAY.want=rw;
   povBox.style.display=P.visible===false?'none':'';
   /* ce qui est visible à l'écran : la mise en page + les joueurs de ses emplacements */
   const visKey=(lid,sl)=>{const L0=(P.layouts||[]).find(l=>l.id===lid);const n=L0?Math.max(0,...(L0.items||[]).filter(i=>i.kind==='pov'||i.kind==='plate').map(i=>i.slot+1)):0;return lid+'|'+(sl||[]).slice(0,n).join(',')};
@@ -193,7 +239,7 @@ function paintPov(){
   if(P.preload!==false&&!MV){let n=used.size;(S.players||[]).forEach(p=>{const key='p'+p.id,c=chan(p.twitch);if(p.povOn===false||used.has(key)||!c||n>=6)return;n++;used.add(key);
     let el=povEls[key];if(!el){el=document.createElement('div');el.className='pvw';povEls[key]=el;povBox.insertBefore(el,povDeco)}
     el._p=p;el._main=false;if(el._ch!==c){el._ch=c;povMount(el,c)}
-    if(!el._park){el._park=true;el.classList.add('park');el.classList.remove('main');povAudio(el);setTimeout(()=>povQuality(el),300)}})}
+    if(!el._park){el._park=true;el._parkAt=Date.now();el.classList.add('park');el.classList.remove('main');povAudio(el);setTimeout(()=>povQuality(el),300)}})}
   for(const k in povEls)if(!used.has(k)){povEls[k].remove();delete povEls[k]}
   /* habillage : plaques, logos, cadres cam */
   const u=img(S.brand.logo)||'/img/logo.png';
