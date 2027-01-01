@@ -693,15 +693,21 @@ P.checklist=()=>{const L=checks(),bad=L.filter(c=>c.st==='warn').length,ok=L.fil
   card('',`<div class="ckl">${L.map(c=>`<div class="ckr ${c.st}"><i class="cki">${CK_IC[c.st]}</i><div class="grow"><b>${c.t}</b><span>${c.d}</span></div>${B(c.l,'go',`data-p="${c.p}"`,'sm')}</div>`).join('')}</div>`,'','ckb')};
 /* ---------- Guide (comme la V1, adapté à Streamlabs) ---------- */
 /* ---------- Onglet Raccourcis ---------- */
-const hkTxt=a=>String(a||'').replace('Shift+','Maj + ').replace('Control+','Ctrl + ').replace('Alt+','Alt + ');
-const HK_OPTS=[['','— aucun —'],...['','Shift+','Control+','Alt+'].flatMap(m=>Array.from({length:12},(_,i)=>[m+'F'+(i+1),hkTxt(m+'F'+(i+1))]))];
+const HK_NAMES={Space:'Espace',Tab:'Tab',Insert:'Inser',Delete:'Suppr',Home:'Début',End:'Fin',PageUp:'Page ↑',PageDown:'Page ↓',Up:'↑',Down:'↓',Left:'←',Right:'→',Plus:'+',Minus:'-',Pause:'Pause',numadd:'Pavé +',numsub:'Pavé -',nummult:'Pavé *',numdiv:'Pavé /',numdec:'Pavé .',Super:'Windows'};
+const hkTxt=a=>String(a||'').split('+').filter(Boolean).map(k=>k==='Shift'?'Maj':k==='Control'?'Ctrl':HK_NAMES[k]||(/^num(\d)$/.test(k)?'Pavé '+k.slice(3):k)).join(' + ');
+/* Touche appuyée -> raccourci Electron (ex. Control+M) */
+function hkFromEvent(e){const c=e.code;let k='';
+  if(/^Key[A-Z]$/.test(c))k=c.slice(3);else if(/^Digit\d$/.test(c))k=c.slice(5);else if(/^F([1-9]|1\d|2[0-4])$/.test(c))k=c;
+  else if(/^Numpad\d$/.test(c))k='num'+c.slice(6);else k={NumpadAdd:'numadd',NumpadSubtract:'numsub',NumpadMultiply:'nummult',NumpadDivide:'numdiv',NumpadDecimal:'numdec',Space:'Space',Tab:'Tab',Insert:'Insert',Delete:'Delete',Home:'Home',End:'End',PageUp:'PageUp',PageDown:'PageDown',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Equal:'Plus',Minus:'Minus',Pause:'Pause'}[c]||'';
+  if(!k)return'';const m=[];if(e.ctrlKey)m.push('Control');if(e.altKey)m.push('Alt');if(e.shiftKey)m.push('Shift');if(e.metaKey)m.push('Super');return[...m,k].join('+')}
+const hkBare=a=>a&&!/(Control|Alt|Super)\+/.test(a)&&!/^(Shift\+)?F\d+$/.test(a)&&!/^(Shift\+)?(num|Pause|Insert|Home|End|PageUp|PageDown)/.test(a);
 P.raccourcis=()=>{const on=S.rp.hk!==false,H=S.hk,vals=[H.replay,H.slow,H.stop].filter(Boolean),dup=vals.find((v,i)=>vals.indexOf(v)!==i),fail=(HK.fail||[]);
- const row=(k,l,d)=>`<div class="hkr ${on&&fail.includes(H[k])?'bad':''}"><div class="grow"><b>${l}</b><span>${d}</span></div><select data-b="hk.${k}" data-rb aria-label="${l}">${HK_OPTS.map(([v,t])=>`<option value="${v}" ${v===(H[k]||'')?'selected':''}>${t}</option>`).join('')}</select></div>`;
+ const row=(k,l,d)=>`<div class="hkr ${on&&fail.includes(H[k])?'bad':''}"><div class="grow"><b>${l}</b><span>${d}</span></div><div class="hkin"><input class="hkcap" data-hk="${k}" readonly value="${esc(hkTxt(H[k])||'')}" placeholder="Clique pour choisir" aria-label="${l} : clique puis appuie sur la touche voulue">${H[k]?`<button class="hkx" data-act="hkClear" data-k="${k}" aria-label="Retirer le raccourci ${l}">×</button>`:''}</div></div>${on&&hkBare(H[k])?`<p class="hkw">Avec ${esc(hkTxt(H[k]))} seul, tu ne pourras plus taper cette touche dans les autres logiciels (chat, Discord, jeu) tant que l'appli est ouverte. Ajoute Ctrl ou Alt pour éviter ça.</p>`:''}${on&&H[k]&&KEYS0.some(x=>x[0].split(' / ').map(s=>s.trim()).includes(hkTxt(H[k])))?`<p class="hkw">${esc(hkTxt(H[k]))} sert déjà dans l'appli : ce raccourci passera en priorité.</p>`:''}`;
  return card('Raccourcis globaux',`<div class="btns" style="margin-bottom:16px">${SW('rp.hk','Activer les raccourcis globaux')}</div>
   <div class="hkl ${on?'':'off'}">${row('replay','Replay','Rejoue les dernières secondes du live dans la POV.')}${row('slow','Replay au ralenti','Le même replay, au ralenti.')}${row('stop','Arrêter le replay','Coupe le replay en cours avant la fin.')}</div>
   ${dup?`<p class="hint" style="color:#ff9a9a;margin-top:10px">La touche ${esc(hkTxt(dup))} est utilisée deux fois : un seul raccourci la gardera.</p>`:''}
   ${on&&fail.length?`<p class="hint" style="color:#ff9a9a;margin-top:10px">Déjà pris par une autre application : ${fail.map(hkTxt).map(esc).join(', ')}. Choisis une autre touche.</p>`:''}
-  <p class="hint" style="margin-top:12px">Ils marchent <b>partout</b>, même quand Streamlabs ou le jeu est au premier plan, tant que l'appli est ouverte et déverrouillée. Tant qu'ils sont actifs, les autres logiciels ne reçoivent plus ces touches : si un jeu se sert de F1, choisis une autre touche.</p>`)+
+  <p class="hint" style="margin-top:12px">Clique dans une case puis appuie sur la touche ou la combinaison voulue (par exemple <kbd>Ctrl</kbd> + <kbd>M</kbd>). <kbd>Échap</kbd> annule, <kbd>Retour arrière</kbd> efface. Ils marchent <b>partout</b>, même quand Streamlabs ou le jeu est au premier plan, tant que l'appli est ouverte et déverrouillée. Tant qu'ils sont actifs, les autres logiciels ne reçoivent plus ces touches : si un jeu se sert de F1, choisis une autre touche.</p>`)+
  card('Dans l\'application',`<div class="kb">${KEYS0.map(([k,l])=>`<div><kbd>${k}</kbd>${l}</div>`).join('')}</div><p class="hint" style="margin-top:12px">Ces touches marchent quand la fenêtre de l'appli est au premier plan et qu'aucun champ de texte n'est sélectionné.</p>`)+
  card('Stream Deck',`<p style="margin:0;line-height:1.55">Sur une touche du Stream Deck, ajoute l'action <b>Système › Raccourci clavier</b> et appuie sur le raccourci voulu (par exemple ${esc(hkTxt(H.replay)||'F1')}). Les raccourcis globaux marchent même si l'appli n'est pas au premier plan.</p>`)};
 const G_SECT=[['start','Démarrage rapide','bolt'],['url','Ajouter une URL dans Streamlabs','link'],['urls','Toutes les URL','link'],['scenes','Scènes conseillées','screen'],['stinger','Transition stinger','bolt'],['cams','Webcams et casters','mic'],['pov','POV des joueurs','pov'],['replay','Replay','reset'],['keys','Raccourcis clavier','gear'],['deck','Stream Deck','radio'],['maj','Mises à jour et mot de passe','reset'],['fix','Dépannage','check']];
@@ -850,6 +856,7 @@ const ACT={
   slBuf:async d=>{try{await slCall(d.on==='1'?'startReplayBuffer':'stopReplayBuffer');setTimeout(async()=>{try{const m=await slCall('getModel');SL.buf=m.replayBufferStatus}catch(e){}slRender()},900)}catch(e){toast(e.message)}},
   slOff:async()=>{await api.slSet('');commit(S=>S.rp.slOn=false);clearTimeout(SL.t);if(SL.ws){const w=SL.ws;SL.ws=null;try{w.close()}catch(e){}}SL.st='notoken';slRender()},
   slRetry:()=>{SL.retry=0;slConnect()},
+  hkClear:d=>commit(S=>S.hk[d.k]='',true),
   pgame:d=>{S.ui.pgame=d.g;push();render()},
   spShot:d=>{const i=+d.i,s=S.sponsors.items[i];if(!s)return;const live=spLive();
     if(live&&live.i===i){commit(S=>S.sponsors.shot=null,true);toast(s.name+' retiré');return}
@@ -898,6 +905,16 @@ document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form!=='add
   const pseudo=f.pseudo.value.trim();if(!pseudo)return;
   commit(S=>{const lol=pgLol(),p={id:uid('p'),povOn:true,name:pseudo,cat:lol?'esport':(f.cat.value||'esport'),lane:lol?(f.cat.value||'top'):'top',role:'Joueur',game:lol?'League of Legends':'Fortnite',twitch:'',x:'',photo:'',camPos:'bl',camSize:'m',camVisible:true,showTag:true,showSocial:true,showTicker:false};S.players.push(p);if(!S.pov.slots.includes(p.id)){const k=S.pov.slots.indexOf('');if(k>=0)S.pov.slots[k]=p.id;else if(S.pov.slots.length<8)S.pov.slots.push(p.id)}},true);
   toast(`Overlay de ${pseudo} créé`)});
+/* Raccourcis : capture de la touche appuyée */
+let hkCapOn=false;
+document.addEventListener('focusin',e=>{if(!e.target.classList||!e.target.classList.contains('hkcap'))return;hkCapOn=true;e.target.value='';e.target.placeholder='Appuie sur la touche…';e.target.closest('.hkr').classList.add('cap');if(api.hkSet)api.hkSet(false);hkLast=null});
+document.addEventListener('focusout',e=>{if(!e.target.classList||!e.target.classList.contains('hkcap'))return;hkCapOn=false;setTimeout(()=>{hkLast=null;hkApply();if(S.ui.page==='raccourcis')render()},30)});
+document.addEventListener('keydown',e=>{const t=e.target;if(!t.classList||!t.classList.contains('hkcap'))return;e.preventDefault();e.stopPropagation();
+  if(e.key==='Escape')return t.blur();
+  if(e.key==='Backspace'||(e.key==='Delete'&&!e.ctrlKey&&!e.altKey&&!e.shiftKey)){commit(S=>S.hk[t.dataset.hk]='',true);return}
+  if(['Control','Alt','Shift','Meta','AltGraph'].includes(e.key)){t.value=hkTxt([e.ctrlKey&&'Control',e.altKey&&'Alt',e.shiftKey&&'Shift',e.metaKey&&'Super'].filter(Boolean).join('+'))+' + …';return}
+  const a=hkFromEvent(e);if(!a){t.value='Touche non prise en charge';return}
+  commit(S=>S.hk[t.dataset.hk]=a,true);toast('Raccourci : '+hkTxt(a))},true);
 /* Ticker : réordonner les messages en les glissant */
 const tkMove=(from,to)=>{if(from===to||to<0||to>=S.ticker.items.length)return;commit(S=>{const a=S.ticker.items,[m]=a.splice(from,1);a.splice(to,0,m)},true)};
 let tkFrom=-1;

@@ -202,7 +202,7 @@ ipcMain.handle('update:get', () => upd);
 ipcMain.handle('sources:get', () => [...srcs.values()]);
 /* Raccourcis globaux (marchent même quand Streamlabs ou le jeu est au premier plan) */
 const HK_IDS = ['replay', 'replay-slow', 'replay-stop'];
-const HK_RE = /^(Shift\+|Control\+|Alt\+)?F([1-9]|1[0-2])$/;
+const HK_RE = /^((Control|Alt|Shift|Super)\+){0,3}(F([1-9]|1[0-9]|2[0-4])|[A-Z]|[0-9]|num[0-9]|numadd|numsub|nummult|numdiv|numdec|Space|Tab|Insert|Delete|Home|End|PageUp|PageDown|Up|Down|Left|Right|Plus|Minus|Pause)$/;
 ipcMain.handle('hotkeys:set', (e, on, map) => {
   globalShortcut.unregisterAll();
   if (!unlocked || !on) return { ok: true, list: [] };
