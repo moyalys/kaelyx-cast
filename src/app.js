@@ -14,7 +14,7 @@ const DEF={
   lower:{title:'Bienvenue sur la WebTV Kaelyx',sub:'Kaelyx Cup · Demi-finale',auto:8,n:0},
   presets:[{title:'Caster 1',sub:'Commentaire principal'},{title:'Caster 2',sub:'Analyse & stats'},{title:'Rejoignez le Discord',sub:'discord.gg/jqdKguhnqK'}],
   casters:[{name:'Caster 1',handle:'caster1',role:'Caster'},{name:'Caster 2',handle:'caster2',role:'Analyste'}],
-  rp:{dir:'',auto:true,sound:true,vol:80,slow:.5,label:'main',slOn:true,hk:true},replays:[],replay:{},
+  rp:{dir:'',dirManual:false,auto:true,autoBuf:true,sound:true,vol:80,slow:.5,label:'main',slOn:true,hk:true},replays:[],replay:{},
   desk:{kicker:'Desk',title:'Analyse',showScore:true,pipPos:'tr',pipSize:'m'},
   camframe:{w:640,h:360,name:'',sub:''},
   ticker:{speed:110,items:['Bienvenue sur la WebTV Kaelyx Esport','Suivez-nous sur Twitch : kaelyx_esport','Rejoignez notre Discord : discord.gg/jqdKguhnqK']},
@@ -441,10 +441,24 @@ async function slConnect(){clearTimeout(SL.t);if(SL.ws){try{SL.ws.onclose=null;S
     const r=m.result;if(r&&r._type==='EVENT'&&r.resourceId==='StreamingService.replayBufferStatusChange'){SL.buf=r.data;slRender()}})};
   ws.onopen=async()=>{try{await slCall('auth',[tok],'TcpServerService');SL.st='ok';SL.retry=0;
       const md=await slCall('getModel');SL.buf=md&&md.replayBufferStatus||'offline';
-      await slCall('replayBufferStatusChange').catch(()=>{});slRender()}
+      await slCall('replayBufferStatusChange').catch(()=>{});await slReadCfg();await slAutoBuf();slRender()}
     catch(e){SL.st='error';SL.err=/auth|token|Unauthorized|Invalid/i.test(e.message)?'Jeton refusé : recopie-le depuis Streamlabs.':e.message;try{ws.close()}catch(x){}slRender()}};
   ws.onclose=()=>{if(SL.ws!==ws)return;SL.ws=null;if(SL.st==='ok'||SL.st==='connecting'){SL.st='error';SL.err=SL.err||'Streamlabs est fermé ou le contrôle à distance est désactivé.'}slRender();slRetry()};
   ws.onerror=()=>{}}
+/* Réglages de Streamlabs lus et corrigés automatiquement (dossier, format MP4, tampon de relecture) */
+const SLC={mode:'',path:'',fmt:'',rb:null,rbTime:0,ok:false};
+async function slReadCfg(){try{const st=await slCall('state',[],'SettingsService'),out=st&&st.Output&&st.Output.formData||[],v={};
+    out.forEach(g=>(g.parameters||[]).forEach(p=>{v[p.name]=p.value}));
+    SLC.mode=v.Mode||'';SLC.path=String(v.RecFilePath||v.FilePath||'');SLC.fmt=String(v.RecFormat||'').toLowerCase();SLC.rb=v.RecRB===undefined?null:!!v.RecRB;SLC.rbTime=Number(v.RecRBTime)||0;SLC.ok=!!SLC.path;
+    if(SLC.path&&S.rp.dir!==SLC.path&&!S.rp.dirManual)commit(S=>S.rp.dir=SLC.path)}catch(e){SLC.ok=false}}
+const slNeedsFix=()=>SLC.ok&&(!['mp4','mov'].includes(SLC.fmt)||SLC.rb===false||(SLC.rbTime&&SLC.rbTime<5));
+async function slFix(){try{const set=(n,v)=>slCall('setSettingValue',['Output',n,v],'SettingsService');
+    if(!['mp4','mov'].includes(SLC.fmt))await set('RecFormat','mp4');
+    if(SLC.rb===false)await set('RecRB',true);
+    if(!SLC.rbTime||SLC.rbTime<5)await set('RecRBTime',20);
+    await slReadCfg();await slAutoBuf();toast(slNeedsFix()?'Streamlabs n\'a pas accepté tous les réglages : fais-les à la main (Paramètres › Sortie)':'Streamlabs est prêt pour le replay')}catch(e){toast('Réglage impossible : '+e.message)}slRender()}
+async function slAutoBuf(){if(S.rp.autoBuf===false||SL.st!=='ok')return;if(SL.buf&&SL.buf!=='offline')return;if(SLC.rb===false)return;
+  try{await slCall('startReplayBuffer');await new Promise(r=>setTimeout(r,900));const m=await slCall('getModel');SL.buf=m.replayBufferStatus}catch(e){}}
 function slRetry(){clearTimeout(SL.t);if(S.rp.slOn===false)return;SL.t=setTimeout(slConnect,Math.min(30000,4000+SL.retry++*3000))}
 let HK={fail:[]},hkLast=null;
 async function hkApply(){if(!api.hkSet)return;const on=S.rp.hk!==false;if(hkLast===on)return;hkLast=on;HK=await api.hkSet(on)||{fail:[]};if(HK.fail&&HK.fail.length)toast('Raccourci déjà pris par une autre appli : '+HK.fail.join(', '))}
@@ -452,8 +466,8 @@ const rpBanner=()=>{const l=S.rp.label;if(l==='')return'';if(l==='main'){const i
 const rpMeta=src=>new Promise(ok=>{const v=document.createElement('video');v.preload='metadata';v.muted=true;const done=d=>{v.removeAttribute('src');v.load();ok(d)};v.onloadedmetadata=()=>done(isFinite(v.duration)?v.duration:0);v.onerror=()=>done(0);setTimeout(()=>done(0),8000);v.src=url(src.replace(/^\//,''))});
 async function rpGo(slow){if(SL.busy)return;
   if(SL.st!=='ok')return toast('Connecte Streamlabs dans l\'onglet Replay');
-  if(!S.rp.dir)return toast('Choisis le dossier des replays dans l\'onglet Replay');
-  if(SL.buf&&SL.buf!=='running'&&SL.buf!=='wrote')return toast('Le tampon de relecture de Streamlabs n\'est pas démarré');
+  if(!S.rp.dir){await slReadCfg();if(!S.rp.dir)return toast('Dossier des replays introuvable : choisis-le dans l\'onglet Replay')}
+  if(SL.buf&&SL.buf!=='running'&&SL.buf!=='wrote'){await slAutoBuf();return toast(SL.buf==='running'?'Tampon de relecture démarré : le replay sera possible dans quelques secondes':'Le tampon de relecture de Streamlabs n\'est pas démarré')}
   SL.busy=true;SL.msg='Streamlabs enregistre le replay…';slRender();const since=Date.now();
   try{await slCall('saveReplay');
     const r=await api.rpLatest(since);if(!r||r.err)throw new Error(r&&r.err==='dir'?'Le dossier des replays est introuvable.':'Aucun fichier de replay trouvé dans le dossier choisi. Vérifie qu\'il s\'agit bien du dossier d\'enregistrement de Streamlabs.');
@@ -472,13 +486,14 @@ const rpAgo=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'à l\'insta
 const fmtS=s=>{s=Math.round(s);return s>=60?Math.floor(s/60)+' min '+String(s%60).padStart(2,'0'):s+' s'};
 P.replay=()=>{const ok=SL.st==='ok',R=S.replay||{},on=rpOn(),bufOn=SL.buf==='running'||SL.buf==='wrote'||SL.buf==='saving'||SL.buf==='writing';
  const stTxt={ok:'Connecté à Streamlabs',connecting:'Connexion à Streamlabs…',error:SL.err||'Pas connecté',notoken:'Pas encore connecté',off:'Pas connecté'}[SL.st]||'';
- return card('Connexion à Streamlabs',`<div class="slst ${ok?'on':SL.st==='connecting'?'wait':''}"><i></i><b>${esc(stTxt)}</b>${ok?`<span>Tampon de relecture : ${bufOn?'<b class="g">démarré</b>':'<b>arrêté</b>'}</span>`:''}</div>
-  ${ok?`<div class="btns" style="margin-top:14px">${bufOn?B('Arrêter le tampon','slBuf','data-on="0"',''):B('Démarrer le tampon de relecture','slBuf','data-on="1"','v')}${B('Déconnecter','slOff','','')}</div>${bufOn?'':'<p class="hint" style="margin-top:10px">Le tampon doit tourner pour faire un replay. Dans Streamlabs, tu peux aussi le lancer tout seul : Paramètres › Général › « Démarrer automatiquement le tampon de relecture lors du streaming ».</p>'}`
-   :`${gStep(['Dans Streamlabs, ouvre <b>Paramètres › Mobile</b>, tout en bas : <b>Connexions tierces</b>.','Active <b>Autoriser les connexions de tiers</b>, puis copie le <b>jeton</b> (token) qui apparaît. Ne montre jamais cette page en live.','Colle-le ici, puis clique sur Connecter.'])}
+ const fmtOk=['mp4','mov'].includes(SLC.fmt),row=(ok,l,v)=>`<div class="slr ${ok?'ok':'no'}"><i>${ok?'✓':'!'}</i><b>${l}</b><span>${v}</span></div>`;
+ return card('Connexion à Streamlabs',`<div class="slst ${ok?'on':SL.st==='connecting'?'wait':''}"><i></i><b>${esc(stTxt)}</b></div>
+  ${ok?`<div class="slrs">${row(bufOn,'Tampon de relecture',bufOn?`démarré${SLC.rbTime?' · '+SLC.rbTime+' s':''}`:SLC.rb===false?'désactivé dans Streamlabs':'arrêté')}${row(!!S.rp.dir,'Dossier des replays',S.rp.dir?esc(S.rp.dir)+(S.rp.dirManual?'':' <em>(trouvé automatiquement)</em>'):'introuvable')}${SLC.ok?row(fmtOk,'Format',fmtOk?SLC.fmt.toUpperCase():(SLC.fmt||'?').toUpperCase()+' : il faut du MP4'):''}</div>
+   <div class="btns" style="margin-top:14px">${slNeedsFix()?B('Régler Streamlabs automatiquement','slFix','','v'):''}${!bufOn&&SLC.rb!==false?B('Démarrer le tampon','slBuf','data-on="1"','v'):''}${B('Changer de dossier','rpDir','','sm')}${B('Déconnecter','slOff','','sm')}</div>
+   ${slNeedsFix()?'<p class="hint" style="margin-top:10px">Un clic règle Streamlabs : format MP4 et tampon de relecture de 20 secondes. Tes autres réglages ne changent pas.</p>':''}`
+   :`${gStep(['Dans Streamlabs : <b>Paramètres › Mobile</b>, tout en bas <b>Connexions tierces</b>. Active <b>Autoriser les connexions de tiers</b>.','Copie le <b>jeton</b> qui apparaît et colle-le ici. C\'est tout : l\'appli règle le reste toute seule.'])}
    <form class="row r3" data-form="sl-token" autocomplete="off" style="margin-top:14px"><label class="fld" style="grid-column:span 2"><span class="lbl">Jeton Streamlabs</span><input type="password" name="t" autocomplete="off" required></label><div class="fld" style="justify-content:flex-end"><button class="btn v" type="submit">Connecter</button></div></form>
    ${SL.st==='error'?`<div class="btns" style="margin-top:6px">${B('Réessayer','slRetry','','sm')}</div>`:''}`}`)+
- card('Dossier des replays',`<div class="rpdir"><code>${S.rp.dir?esc(S.rp.dir):'Aucun dossier choisi'}</code>${B('Choisir le dossier','rpDir','','v sm')}${S.rp.dir?B('Ouvrir','rpReveal','','sm'):''}</div>
-  <p class="hint" style="margin-top:10px">Choisis le dossier où Streamlabs enregistre ses vidéos : Paramètres › Sortie › Enregistrement › <b>Chemin d'accès</b>. Mets aussi le <b>format en MP4</b>. La durée du replay se règle dans Paramètres › Sortie › <b>Tampon de relecture</b> (par exemple 20 secondes).</p>`)+
  card('Lancer un replay',`<div class="rpgo">${B(ico('reset')+'Replay','rpGo','',`v xl ${SL.busy||!ok?'dis':''}`)}${B('Replay au ralenti','rpGo','data-slow="1"',`xl ${SL.busy||!ok?'dis':''}`)}${on?B('Arrêter le replay','rpStop','','d xl'):''}</div>
   ${SL.busy?`<p class="rpmsg"><i class="spin"></i>${esc(SL.msg)}</p>`:on?`<p class="rpmsg"><span class="live"></span>Replay à l'écran${R.rate<1?' (ralenti)':''}${R.name?' · '+esc(R.name):''}</p>`:''}
   <div class="row r3" style="margin-top:16px">${SEL('Nom sur le bandeau','rp.label',[['main','Joueur en grand dans la POV'],['','Aucun nom'],...povPl().map(p=>[p.id,p.name])])}${SEL('Vitesse du ralenti','rp.slow',[[.5,'50 %'],[.25,'25 %'],[.75,'75 %']],'data-num')}${F('Volume du replay','rp.vol','type="number" min="0" max="100" data-num')}</div>
@@ -688,7 +703,7 @@ P.guide=()=>`<div class="gsum">${G_SECT.map(([id,t,ic],i)=>`<button class="gsb2"
  gSec('stinger',gStep(['Dans Streamlabs, ouvre <b>Transitions de scène</b> et ajoute une transition <b>Stinger</b>.',`Choisis le fichier vidéo <code>kaelyx-stinger.webm</code>. Pour la récupérer : ${B('Télécharger la vidéo','stingerSave','','sm')} (aussi dans l\'onglet Alertes &amp; stinger).`,'Point de transition : <b>Temps</b>, environ <b>1200 ms</b> (le moment où le logo couvre l\'écran).','Choisis cette transition : chaque changement de scène passe par l\'animation Kaelyx.'])+gTip('Dans les POV, l\'application joue déjà la transition elle-même quand tu changes de joueur ou de mise en page. Sa durée se règle dans l\'onglet POV.'))+
  gSec('cams',gStep(['Onglet <a data-act="go" data-p="casters">Cam &amp; casters</a> : remplis le pseudo, le Twitch et le rôle de chaque caster (3 au maximum).','Dans Streamlabs, ajoute <code>/casters</code> (desk plein écran) et place les webcams des casters <b>sous</b> la source : les cadres sont transparents.','Pour mettre les cams en petit sur le jeu, utilise <code>/casters-pip</code> et choisis le coin et la taille dans l\'onglet.','Pour une webcam seule, ajoute <code>/cam</code> à la taille réglée dans la carte « Cadre webcam », par-dessus la webcam.']))+
  gSec('pov',gStep(['Ajoute <code>/pov</code> en 1920 × 1080 avec <b>Contrôler l\'audio via Streamlabs</b> coché.','Dans l\'onglet <a data-act="go" data-p="joueurs">Joueurs</a>, renseigne la <b>chaîne Twitch</b> de chaque joueur.','Dans la Régie ou l\'onglet POV, choisis la mise en page, puis le joueur de chaque emplacement dans les menus : la transition logo couvre le changement.','Dans <b>Son &amp; image</b>, règle pour chaque joueur le <b>volume</b>, le <b>plafond</b> et le <b>gain</b>.','Un joueur qui ne streame pas : coupe « Visible dans les POV » sur sa carte plutôt que de le supprimer.','Si un joueur est hors ligne, une carte Kaelyx « hors ligne » remplace l\'écran Twitch.'])+gTip('Ne relaie une POV qu\'avec l\'accord du joueur. Les publicités Twitch de sa chaîne restent diffusées normalement.'))+
- gSec('replay',gStep(['Dans Streamlabs : <b>Paramètres › Sortie › Tampon de relecture</b>, active-le et règle sa durée (par exemple 20 secondes). Dans <b>Enregistrement</b>, mets le format en <b>MP4</b> et note le dossier.','Toujours dans Streamlabs : <b>Paramètres › Mobile › Connexions tierces</b>, active <b>Autoriser les connexions de tiers</b> et copie le jeton.','Onglet <a data-act="go" data-p="replay">Replay</a> : colle le jeton, puis choisis le même dossier d\'enregistrement.','Démarre le tampon de relecture (bouton dans l\'onglet, ou automatique au lancement du stream).','Pendant le live : <b>Replay</b> ou <b>Replay au ralenti</b>. La vidéo passe dans la POV avec le stinger et le bandeau, puis la POV reprend.'])+gTip('Le replay rejoue ce qui est passé à l\'antenne. Rien n\'est envoyé sur Twitch : les vidéos restent dans ton dossier, tu peux les supprimer quand tu veux.'))+
+ gSec('replay',gStep(['Dans Streamlabs : <b>Paramètres › Mobile › Connexions tierces</b>, active <b>Autoriser les connexions de tiers</b> et copie le jeton.','Onglet <a data-act="go" data-p="replay">Replay</a> : colle le jeton et clique sur Connecter. L\'appli trouve le dossier, démarre le tampon de relecture et te propose de régler Streamlabs en un clic si besoin.','Pendant le live : <kbd>F1</kbd> pour le replay, <kbd>Maj</kbd> + <kbd>F1</kbd> pour le ralenti.'])+gTip('Le replay rejoue ce qui est passé à l\'antenne. Rien n\'est envoyé sur Twitch : les vidéos restent dans ton dossier, tu peux les supprimer quand tu veux.'))+
  gSec('keys',`<div class="kb">${KEYS.map(([k,l])=>`<div><kbd>${k}</kbd>${l}</div>`).join('')}</div>`+gTip('Les raccourcis marchent quand la fenêtre de l\'application est au premier plan et qu\'aucun champ de texte n\'est sélectionné.'))+
  gSec('deck',gStep(['Le plus simple : dans le Stream Deck, utilise les actions <b>Streamlabs</b> pour changer de scène.','Pour piloter l\'application (scènes 1 à 8, scoreboard, ticker…), utilise l\'action <b>Système › Raccourci clavier</b> avec les touches de la section précédente.','L\'application doit être au premier plan pour recevoir les touches.']))+
  gSec('maj',`<ul class="gli"><li><b>Mises à jour</b> : l'application cherche une nouvelle version à chaque lancement puis toutes les 30 minutes. Tes réglages, joueurs et URL ne changent pas. Tu peux vérifier dans <a data-act="go" data-p="reglages">Réglages</a>.</li><li><b>Sauvegarde</b> : <a data-act="go" data-p="reglages">Réglages</a> › Exporter garde tous tes réglages dans un fichier, à réimporter sur un autre PC.</li><li><b>Annuler</b> : <kbd>Ctrl</kbd> + <kbd>Z</kbd> annule la dernière modification.</li><li><b>Mot de passe</b> : demandé à chaque lancement. Pour le changer ou verrouiller l'appli, va dans <a data-act="go" data-p="reglages">Réglages</a>. Oublié ? Ferme l'appli, supprime <code>auth.json</code> dans <code>%APPDATA%\\KAELYX CAST STUDIO</code> et relance.</li></ul>`)+
@@ -813,7 +828,8 @@ const ACT={
   rpGo:d=>rpGo(!!d.slow),
   rpReplay:d=>rpPlay((S.replays||[])[+d.i],!!d.slow),
   rpStop:()=>rpStop(),
-  rpDir:async()=>{const d=await api.rpPickDir();if(d)commit(S=>S.rp.dir=d,true)},
+  rpDir:async()=>{const d=await api.rpPickDir();if(d)commit(S=>{S.rp.dir=d;S.rp.dirManual=true},true)},
+  slFix:()=>slFix(),
   rpReveal:d=>api.rpReveal(d.n||''),
   slBuf:async d=>{try{await slCall(d.on==='1'?'startReplayBuffer':'stopReplayBuffer');setTimeout(async()=>{try{const m=await slCall('getModel');SL.buf=m.replayBufferStatus}catch(e){}slRender()},900)}catch(e){toast(e.message)}},
   slOff:async()=>{await api.slSet('');commit(S=>S.rp.slOn=false);clearTimeout(SL.t);if(SL.ws){const w=SL.ws;SL.ws=null;try{w.close()}catch(e){}}SL.st='notoken';slRender()},
