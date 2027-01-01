@@ -37,7 +37,7 @@ const SOUND_EXT = ['.mp3', '.wav', '.ogg'];
 const soundDir = () => path.join(app.getPath('userData'), 'sons');
 function customSound(t) { for (const e of SOUND_EXT) { const f = path.join(soundDir(), t + e); if (fs.existsSync(f)) return f; } return null; }
 const TYPES = { '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png' };
-const ROUTES = ['twitch-auth', 'pov', 'alertes', 'stinger', 'sponsors', 'objectif', 'tout', 'scenes', 'scoreboard', 'lower-third', 'ticker', 'casters', 'casters-pip', 'cam', 'classement', 'starting', 'pause', 'victoire', 'fin', 'technique', 'chatting'];
+const ROUTES = ['twitch-auth', 'pov', 'alertes', 'stinger', 'sponsors', 'objectif', 'tout', 'scenes', 'scoreboard', 'lower-third', 'ticker', 'casters', 'casters-pip', 'cam', 'replay', 'classement', 'starting', 'pause', 'victoire', 'fin', 'technique', 'chatting'];
 
 function serve(req, res) {
   const url = new URL(req.url, 'http://localhost');
@@ -65,6 +65,8 @@ function serve(req, res) {
     });
     return;
   }
+  const rv = p.match(/^\/rpfile\/([^/]+)$/);
+  if (rv) return serveReplay(req, res, decodeURIComponent(rv[1]));
   if (p === '/state') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify(state || {})); }
   let file = null;
   const sm = p.match(/^\/sons\/([a-z]+)(\.mp3)?$/);
@@ -102,6 +104,38 @@ function createWindow() {
 }
 
 /* ---------- Twitch : jeton chiffré par Windows (DPAPI) ---------- */
+/* ---------- Replay Streamlabs : fichiers du tampon de relecture ---------- */
+const RP_EXT = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.mkv': 'video/x-matroska', '.webm': 'video/webm' };
+const rpDir = () => { const d = state && state.rp && state.rp.dir; return typeof d === 'string' && d && fs.existsSync(d) ? d : ''; };
+function serveReplay(req, res, name) {
+  const dir = rpDir(), base = path.basename(name), ext = path.extname(base).toLowerCase();
+  const f = dir && path.join(dir, base);
+  if (!f || base !== name || !RP_EXT[ext] || !fs.existsSync(f)) { res.writeHead(404); return res.end('Introuvable'); }
+  const size = fs.statSync(f).size, m = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+  if (m) {
+    const start = m[1] ? +m[1] : Math.max(0, size - (+m[2] || 0)), end = m[1] && m[2] ? Math.min(+m[2], size - 1) : size - 1;
+    if (start >= size || start > end) { res.writeHead(416, { 'Content-Range': 'bytes */' + size }); return res.end(); }
+    res.writeHead(206, { 'Content-Type': RP_EXT[ext], 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, 'Cache-Control': 'no-store' });
+    return fs.createReadStream(f, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { 'Content-Type': RP_EXT[ext], 'Content-Length': size, 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-store' });
+  fs.createReadStream(f).pipe(res);
+}
+// Le dernier fichier vidéo écrit dans le dossier après « since » (taille stable = fini d'écrire)
+async function rpLatest(since) {
+  const dir = rpDir(); if (!dir) return { err: 'dir' };
+  const t0 = Date.now();
+  while (Date.now() - t0 < 25000) {
+    let best = null;
+    try { for (const n of fs.readdirSync(dir)) { if (!RP_EXT[path.extname(n).toLowerCase()]) continue; const s = fs.statSync(path.join(dir, n)); if (s.isFile() && s.mtimeMs >= since - 3000 && (!best || s.mtimeMs > best.t)) best = { n, t: s.mtimeMs, size: s.size }; } } catch (e) { return { err: 'read' }; }
+    if (best) { await new Promise(r => setTimeout(r, 800)); try { const s2 = fs.statSync(path.join(dir, best.n)).size; if (s2 === best.size && s2 > 0) return { name: best.n, size: s2 }; } catch (e) {} }
+    else await new Promise(r => setTimeout(r, 700));
+  }
+  return { err: 'timeout' };
+}
+const SL_FILE = () => path.join(app.getPath('userData'), 'streamlabs-token.json');
+function slRead() { try { const f = JSON.parse(fs.readFileSync(SL_FILE(), 'utf8')); return f.enc && safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(Buffer.from(f.enc, 'base64')) : (f.token || ''); } catch (e) { return ''; } }
+function slWrite(t) { if (!t) { try { fs.unlinkSync(SL_FILE()); } catch (e) {} return; } const b = safeStorage.isEncryptionAvailable() ? { enc: safeStorage.encryptString(t).toString('base64') } : { token: t }; try { fs.writeFileSync(SL_FILE(), JSON.stringify(b), { mode: 0o600 }); } catch (e) {} }
 const TOKEN_FILE = () => path.join(app.getPath('userData'), 'twitch-token.json');
 let twAuth = null; // code à usage unique pour le retour de l'autorisation
 function readToken() {
@@ -166,6 +200,17 @@ ipcMain.handle('auth:verify', (e, pw) => { const now = Date.now(); if (now < wai
 ipcMain.handle('state:get', () => unlocked ? ({ state, port, version: app.getVersion() }) : null);
 ipcMain.handle('update:get', () => upd);
 ipcMain.handle('sources:get', () => [...srcs.values()]);
+ipcMain.handle('sl:get', () => unlocked ? slRead() : '');
+ipcMain.handle('sl:set', (e, t) => { if (!unlocked) return false; slWrite(typeof t === 'string' ? t.trim().slice(0, 200) : ''); return true; });
+ipcMain.handle('rp:pickDir', async () => { if (!unlocked) return ''; const r = await dialog.showOpenDialog(win, { title: 'Dossier où Streamlabs enregistre les replays', properties: ['openDirectory'], defaultPath: (state && state.rp && state.rp.dir) || app.getPath('videos') }); return r.canceled || !r.filePaths[0] ? '' : r.filePaths[0]; });
+ipcMain.handle('rp:latest', (e, since) => unlocked ? rpLatest(Number(since) || Date.now()) : { err: 'lock' });
+ipcMain.handle('rp:reveal', (e, name) => { const d = rpDir(); if (!unlocked || !d) return false; const f = name ? path.join(d, path.basename(String(name))) : d; if (name && fs.existsSync(f)) shell.showItemInFolder(f); else shell.openPath(d); return true; });
+ipcMain.handle('stinger:save', async () => {
+  if (!unlocked) return false;
+  const r = await dialog.showSaveDialog(win, { title: 'Enregistrer la vidéo du stinger', defaultPath: path.join(app.getPath('downloads'), 'kaelyx-stinger.webm'), filters: [{ name: 'Vidéo WebM', extensions: ['webm'] }] });
+  if (r.canceled || !r.filePath) return false;
+  try { fs.writeFileSync(r.filePath, fs.readFileSync(path.join(__dirname, 'overlay', 'img', 'kaelyx-stinger.webm'))); shell.showItemInFolder(r.filePath); return r.filePath; } catch (e) { return 'err'; }
+});
 ipcMain.on('update:check', () => checkUpdates(true));
 ipcMain.on('update:install', () => installUpdate());
 ipcMain.on('state:set', (e, s) => { if (!unlocked) return; state = s; broadcast(); saveState(); });

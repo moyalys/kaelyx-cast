@@ -14,6 +14,7 @@ const DEF={
   lower:{title:'Bienvenue sur la WebTV Kaelyx',sub:'Kaelyx Cup · Demi-finale',auto:8,n:0},
   presets:[{title:'Caster 1',sub:'Commentaire principal'},{title:'Caster 2',sub:'Analyse & stats'},{title:'Rejoignez le Discord',sub:'discord.gg/jqdKguhnqK'}],
   casters:[{name:'Caster 1',handle:'caster1',role:'Caster'},{name:'Caster 2',handle:'caster2',role:'Analyste'}],
+  rp:{dir:'',auto:true,sound:true,vol:80,slow:.5,label:'main',slOn:true},replays:[],replay:{},
   desk:{kicker:'Desk',title:'Analyse',showScore:true,pipPos:'tr',pipSize:'m'},
   camframe:{w:640,h:360,name:'',sub:''},
   ticker:{speed:110,items:['Bienvenue sur la WebTV Kaelyx Esport','Suivez-nous sur Twitch : kaelyx_esport','Rejoignez notre Discord : discord.gg/jqdKguhnqK']},
@@ -275,8 +276,8 @@ async function twFollows(){
     if(gen!==twGen)return;
     if(v.status===401){TW.token='';api.twClear();return twSet({follows:'expired',login:''})}
     const info=await v.json();
-    if(!(info.scopes||[]).includes('moderator:read:followers'))return twSet({follows:'error',folErr:'Autorisation incomplète : reconnecte Twitch'});
-    twMe={clientId:info.client_id,userId:info.user_id,login:info.login};
+    TW.scopes=info.scopes||[];if(!(info.scopes||[]).includes('moderator:read:followers'))return twSet({follows:'error',folErr:'Autorisation incomplète : reconnecte Twitch'});
+    twMe={clientId:info.client_id,userId:info.user_id,login:info.login};TW.scopes=info.scopes||[];
     let bid=twMe.userId;
     if(TW.channel!==twMe.login){const r=await twHelix('/users?login='+encodeURIComponent(TW.channel));bid=r&&r.data&&r.data[0]&&r.data[0].id;if(!bid)return twSet({follows:'error',login:twMe.login,folErr:'Chaîne introuvable'})}
     if(gen!==twGen)return;
@@ -333,14 +334,15 @@ const IC={
 };
 const ico=k=>`<svg viewBox="0 0 24 24">${IC[k]||''}</svg>`;
 const NAV=[
- ['EN DIRECT',[['regie','Régie','radio'],['pov','POV','pov'],['scenes','Scènes','screen'],['lower','Lower third','lower'],['ticker','Ticker','arrow'],['score','Scoreboard','chart'],['alertes','Alertes & stinger','bolt']]],
+ ['EN DIRECT',[['regie','Régie','radio'],['pov','POV','pov'],['replay','Replay','star'],['scenes','Scènes','screen'],['lower','Lower third','lower'],['ticker','Ticker','arrow'],['score','Scoreboard','chart'],['alertes','Alertes & stinger','bolt']]],
  ['HABILLAGE',[['joueurs','Joueurs','users'],['casters','Casters','mic'],['infos','Infos & sponsors','star'],['notes','Notes casters','note'],['identite','Identité Kaelyx','badge']]],
  ['CONFIGURATION',[['twitch','Twitch','twitch'],['liens','Liens OBS','link'],['obs','Connexion OBS','plug'],['reglages','Réglages','gear'],['checklist','Check-list','check'],['guide','Guide','book']]]
 ];
-const LINKS=[['pov','POV des joueurs','Les streams Twitch des joueurs, mise en page pilotée depuis la régie.'],['alertes','Alertes','Follow, sub, raid, don… en haut de l\'écran.'],['stinger','Stinger','Transition logo Kaelyx plein écran, à mettre au-dessus de tout.'],['sponsors','Sponsors','Logos des sponsors en rotation.'],['objectif','Objectif','Barre d\'objectif (subs, follows…).'],['tout','Overlay complet','Tout l\'habillage qui suit la régie (scène + couches). Une seule source suffit.'],['scenes','Scènes plein écran','Starting soon, pause, victoire… suit la scène choisie dans la régie.'],['scoreboard','Scoreboard','Score du match (ou top 5 Fortnite), seul.'],['lower-third','Lower third','Bandeau seul.'],['ticker','Ticker','Bandeau défilant seul.'],['casters','Casters','Barre des casters seule.'],['starting','Starting soon','Scène fixe, à mettre dans votre scène Streamlabs « Starting ».'],['pause','Pause','Scène fixe.'],['classement','Classement','Scène fixe du classement Fortnite.'],['victoire','Victoire','Scène fixe.'],['fin','Fin de live','Scène fixe avec vos réseaux.'],['technique','Problème technique','Scène fixe : difficultés techniques.'],['chatting','Just chatting','Scène fixe : cam + chat Twitch.'],['casters-pip','Casters (petites cams)','Les cams des casters en petit, par-dessus le jeu.'],['cam','Cadre webcam','Un cadre Kaelyx à poser sur une webcam.']];
+const LINKS=[['pov','POV des joueurs','Les streams Twitch des joueurs, mise en page pilotée depuis la régie.'],['alertes','Alertes','Follow, sub, raid, don… en haut de l\'écran.'],['stinger','Stinger','Transition logo Kaelyx plein écran, à mettre au-dessus de tout.'],['sponsors','Sponsors','Logos des sponsors en rotation.'],['objectif','Objectif','Barre d\'objectif (subs, follows…).'],['tout','Overlay complet','Tout l\'habillage qui suit la régie (scène + couches). Une seule source suffit.'],['scenes','Scènes plein écran','Starting soon, pause, victoire… suit la scène choisie dans la régie.'],['scoreboard','Scoreboard','Score du match (ou top 5 Fortnite), seul.'],['lower-third','Lower third','Bandeau seul.'],['ticker','Ticker','Bandeau défilant seul.'],['casters','Casters','Barre des casters seule.'],['starting','Starting soon','Scène fixe, à mettre dans votre scène Streamlabs « Starting ».'],['pause','Pause','Scène fixe.'],['classement','Classement','Scène fixe du classement Fortnite.'],['victoire','Victoire','Scène fixe.'],['fin','Fin de live','Scène fixe avec vos réseaux.'],['technique','Problème technique','Scène fixe : difficultés techniques.'],['chatting','Just chatting','Scène fixe : cam + chat Twitch.'],['casters-pip','Casters (petites cams)','Les cams des casters en petit, par-dessus le jeu.'],['cam','Cadre webcam','Un cadre Kaelyx à poser sur une webcam.'],['replay','Replay','Le replay seul, en plein écran (déjà inclus dans /pov et /tout).']];
 const url=r=>`http://localhost:${PORT}/${r}`;
 const PAGES={
  regie:{k:'Pendant le live',t:'Régie',d:'Toutes les actions du stream au même endroit. <kbd>Ctrl</kbd> + <kbd>K</kbd> pour en lancer une au clavier.',r:'tout'},
+ replay:{k:'En direct',t:'Replay',d:'Rejoue les dernières secondes du live dans la POV, comme la V1 : Streamlabs enregistre, l\'appli rejoue. Rien n\'est envoyé sur Twitch.',r:'pov'},
  pov:{k:'Joueurs en jeu',t:'POV',d:'Une seule source OBS : <b>/pov</b> (1920 × 1080). Cliquez un joueur pour le mettre en grand ; les autres passent sur les petites POV.',r:'pov'},
  alertes:{k:'En direct',t:'Alertes & stinger',d:'Transitions logo et alertes de la communauté (follow, sub, raid, don…).',r:'alertes'},
  joueurs:{k:'Overlays joueurs',t:'Joueurs',d:'Un overlay par joueur : pseudo, photo, cam et réseaux. Sa chaîne Twitch sert aussi à sa POV.',r:()=>S.players[0]?'p/'+S.players[0].id:'pov'},
@@ -423,6 +425,64 @@ const MVF={};let spT=0;
 function mvMount(){document.querySelectorAll('[data-mvf]').forEach(s=>{const r=s.dataset.mvf;let f=MVF[r];
   if(!f){f=document.createElement('iframe');f.addEventListener('load',()=>setTimeout(mvPost,50));f.src=url(r)+'?apercu&mv';f.title=r;f.tabIndex=-1;f.setAttribute('aria-hidden','true');MVF[r]=f}
   if(f.parentNode!==s)s.appendChild(f)})}
+/* ---------- Replay : tampon de relecture de Streamlabs, rejoué dans la POV ---------- */
+const SL={st:'off',err:'',buf:'',ws:null,id:0,pend:{},retry:0,t:0,busy:false,msg:''};let rpT=0;
+const slRender=()=>{if(S.ui.page==='replay')render();else refresh()};
+function slCall(method,args=[],resource='StreamingService'){return new Promise((ok,ko)=>{if(!SL.ws||SL.ws.readyState!==1)return ko(new Error('Streamlabs n\'est pas connecté'));
+  const id=++SL.id;SL.pend[id]={ok,ko,t:setTimeout(()=>{delete SL.pend[id];ko(new Error('Streamlabs ne répond pas'))},8000)};
+  SL.ws.send(JSON.stringify({jsonrpc:'2.0',id,method,params:{resource,args}}))})}
+async function slConnect(){clearTimeout(SL.t);if(SL.ws){try{SL.ws.onclose=null;SL.ws.close()}catch(e){}SL.ws=null}
+  const tok=await api.slGet();if(!tok){SL.st='notoken';return slRender()}
+  SL.st='connecting';SL.err='';slRender();
+  let ws;try{ws=new WebSocket('ws://127.0.0.1:59650/api/websocket')}catch(e){SL.st='error';SL.err='Connexion impossible';return slRetry()}
+  SL.ws=ws;
+  ws.onmessage=ev=>{String(ev.data).split('\n').filter(Boolean).forEach(line=>{let m;try{m=JSON.parse(line)}catch(e){return}
+    if(m.id&&SL.pend[m.id]){const p=SL.pend[m.id];clearTimeout(p.t);delete SL.pend[m.id];m.error?p.ko(new Error(m.error.message||'Erreur Streamlabs')):p.ok(m.result)}
+    const r=m.result;if(r&&r._type==='EVENT'&&r.resourceId==='StreamingService.replayBufferStatusChange'){SL.buf=r.data;slRender()}})};
+  ws.onopen=async()=>{try{await slCall('auth',[tok],'TcpServerService');SL.st='ok';SL.retry=0;
+      const md=await slCall('getModel');SL.buf=md&&md.replayBufferStatus||'offline';
+      await slCall('replayBufferStatusChange').catch(()=>{});slRender()}
+    catch(e){SL.st='error';SL.err=/auth|token|Unauthorized|Invalid/i.test(e.message)?'Jeton refusé : recopie-le depuis Streamlabs.':e.message;try{ws.close()}catch(x){}slRender()}};
+  ws.onclose=()=>{if(SL.ws!==ws)return;SL.ws=null;if(SL.st==='ok'||SL.st==='connecting'){SL.st='error';SL.err=SL.err||'Streamlabs est fermé ou le contrôle à distance est désactivé.'}slRender();slRetry()};
+  ws.onerror=()=>{}}
+function slRetry(){clearTimeout(SL.t);if(S.rp.slOn===false)return;SL.t=setTimeout(slConnect,Math.min(30000,4000+SL.retry++*3000))}
+const rpBanner=()=>{const l=S.rp.label;if(l==='')return'';if(l==='main'){const id=S.pov.slots[0],p=id&&pById(id);return p?p.name:''}const p=pById(l);return p?p.name:''};
+const rpMeta=src=>new Promise(ok=>{const v=document.createElement('video');v.preload='metadata';v.muted=true;const done=d=>{v.removeAttribute('src');v.load();ok(d)};v.onloadedmetadata=()=>done(isFinite(v.duration)?v.duration:0);v.onerror=()=>done(0);setTimeout(()=>done(0),8000);v.src=url(src.replace(/^\//,''))});
+async function rpGo(slow){if(SL.busy)return;
+  if(SL.st!=='ok')return toast('Connecte Streamlabs dans l\'onglet Replay');
+  if(!S.rp.dir)return toast('Choisis le dossier des replays dans l\'onglet Replay');
+  if(SL.buf&&SL.buf!=='running'&&SL.buf!=='wrote')return toast('Le tampon de relecture de Streamlabs n\'est pas démarré');
+  SL.busy=true;SL.msg='Streamlabs enregistre le replay…';slRender();const since=Date.now();
+  try{await slCall('saveReplay');
+    const r=await api.rpLatest(since);if(!r||r.err)throw new Error(r&&r.err==='dir'?'Le dossier des replays est introuvable.':'Aucun fichier de replay trouvé dans le dossier choisi. Vérifie qu\'il s\'agit bien du dossier d\'enregistrement de Streamlabs.');
+    const src='/rpfile/'+encodeURIComponent(r.name),dur=await rpMeta(src);
+    if(!dur)throw new Error('La vidéo ne peut pas être lue. Dans Streamlabs, mets le format d\'enregistrement en MP4.');
+    const it={src,file:r.name,dur,name:rpBanner(),t:Date.now()};
+    commit(S=>{S.replays=[it,...(S.replays||[]).filter(x=>x.file!==it.file)].slice(0,12)},true);
+    SL.busy=false;SL.msg='';if(S.rp.auto!==false)rpPlay(it,slow);else{toast('Replay prêt');slRender()}}
+  catch(e){SL.busy=false;SL.msg='';toast(e.message||'Erreur');slRender()}}
+function rpPlay(it,slow){if(!it)return;const rate=slow?Number(S.rp.slow)||.5:1;
+  commit(S=>S.replay={src:it.src,dur:it.dur,name:it.name,at:Date.now(),stop:0,rate,vol:Number(S.rp.vol)??80,sound:S.rp.sound!==false},true);toast(slow?'Replay au ralenti':'Replay à l\'écran');
+  clearTimeout(rpT);rpT=setTimeout(slRender,(1.2+it.dur/rate)*1000+300)}
+function rpStop(){if(!rpOn())return;commit(S=>S.replay.stop=Date.now()+1200,true);clearTimeout(rpT);rpT=setTimeout(slRender,1600)}
+const rpOn=()=>{const R=S.replay||{};if(!R.at||!R.src)return false;const end=R.at+1200+(Number(R.dur)||0)/(Number(R.rate)||1)*1000;return Date.now()<(R.stop?Math.min(R.stop,end):end)};
+const rpAgo=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'à l\'instant':m<60?`il y a ${m} min`:`il y a ${Math.round(m/60)} h`};
+const fmtS=s=>{s=Math.round(s);return s>=60?Math.floor(s/60)+' min '+String(s%60).padStart(2,'0'):s+' s'};
+P.replay=()=>{const ok=SL.st==='ok',R=S.replay||{},on=rpOn(),bufOn=SL.buf==='running'||SL.buf==='wrote'||SL.buf==='saving'||SL.buf==='writing';
+ const stTxt={ok:'Connecté à Streamlabs',connecting:'Connexion à Streamlabs…',error:SL.err||'Pas connecté',notoken:'Pas encore connecté',off:'Pas connecté'}[SL.st]||'';
+ return card('Connexion à Streamlabs',`<div class="slst ${ok?'on':SL.st==='connecting'?'wait':''}"><i></i><b>${esc(stTxt)}</b>${ok?`<span>Tampon de relecture : ${bufOn?'<b class="g">démarré</b>':'<b>arrêté</b>'}</span>`:''}</div>
+  ${ok?`<div class="btns" style="margin-top:14px">${bufOn?B('Arrêter le tampon','slBuf','data-on="0"',''):B('Démarrer le tampon de relecture','slBuf','data-on="1"','v')}${B('Déconnecter','slOff','','')}</div>${bufOn?'':'<p class="hint" style="margin-top:10px">Le tampon doit tourner pour faire un replay. Dans Streamlabs, tu peux aussi le lancer tout seul : Paramètres › Général › « Démarrer automatiquement le tampon de relecture lors du streaming ».</p>'}`
+   :`${gStep(['Dans Streamlabs, ouvre <b>Paramètres › Télécommande</b> (Remote Control).','Clique sur le QR code, puis <b>Afficher les détails</b>, et copie le <b>jeton</b> (token).','Colle-le ici, puis clique sur Connecter.'])}
+   <form class="row r3" data-form="sl-token" autocomplete="off" style="margin-top:14px"><label class="fld" style="grid-column:span 2"><span class="lbl">Jeton Streamlabs</span><input type="password" name="t" autocomplete="off" required></label><div class="fld" style="justify-content:flex-end"><button class="btn v" type="submit">Connecter</button></div></form>
+   ${SL.st==='error'?`<div class="btns" style="margin-top:6px">${B('Réessayer','slRetry','','sm')}</div>`:''}`}`)+
+ card('Dossier des replays',`<div class="rpdir"><code>${S.rp.dir?esc(S.rp.dir):'Aucun dossier choisi'}</code>${B('Choisir le dossier','rpDir','','v sm')}${S.rp.dir?B('Ouvrir','rpReveal','','sm'):''}</div>
+  <p class="hint" style="margin-top:10px">Choisis le dossier où Streamlabs enregistre ses vidéos : Paramètres › Sortie › Enregistrement › <b>Chemin d'accès</b>. Mets aussi le <b>format en MP4</b>. La durée du replay se règle dans Paramètres › Sortie › <b>Tampon de relecture</b> (par exemple 20 secondes).</p>`)+
+ card('Lancer un replay',`<div class="rpgo">${B(ico('reset')+'Replay','rpGo','',`v xl ${SL.busy||!ok?'dis':''}`)}${B('Replay au ralenti','rpGo','data-slow="1"',`xl ${SL.busy||!ok?'dis':''}`)}${on?B('Arrêter le replay','rpStop','','d xl'):''}</div>
+  ${SL.busy?`<p class="rpmsg"><i class="spin"></i>${esc(SL.msg)}</p>`:on?`<p class="rpmsg"><span class="live"></span>Replay à l'écran${R.rate<1?' (ralenti)':''}${R.name?' · '+esc(R.name):''}</p>`:''}
+  <div class="row r3" style="margin-top:16px">${SEL('Nom sur le bandeau','rp.label',[['main','Joueur en grand dans la POV'],['','Aucun nom'],...povPl().map(p=>[p.id,p.name])])}${SEL('Vitesse du ralenti','rp.slow',[[.5,'50 %'],[.25,'25 %'],[.75,'75 %']],'data-num')}${F('Volume du replay','rp.vol','type="number" min="0" max="100" data-num')}</div>
+  <div class="btns" style="margin-top:6px;gap:22px">${SW('rp.auto','Lancer à l\'écran dès qu\'il est prêt')}${SW('rp.sound','Son du replay')}</div>
+  <p class="hint" style="margin-top:12px">Le replay s'affiche dans <b>/pov</b> et <b>/tout</b>, avec le stinger Kaelyx et le bandeau REPLAY. Il ne crée rien sur Twitch : la vidéo reste sur ton PC.</p>`)+
+ card('Derniers replays',(S.replays||[]).length?`<div class="rpl">${S.replays.map((x,i)=>`<div class="rpi"><span class="rpth">${ico('screen')}</span><div class="grow"><b>${esc(x.name||'Replay')}</b><span>${fmtS(x.dur)} · ${rpAgo(x.t)} · ${esc(x.file||'')}</span></div>${B('Rejouer','rpReplay',`data-i="${i}"`,'v2 sm')}${B('Ralenti','rpReplay',`data-i="${i}" data-slow="1"`,'sm')}${B('Dossier','rpReveal',`data-n="${esc(x.file||'')}"`,'sm')}${X('replays',i)}</div>`).join('')}</div>`:'<p class="hint" style="margin:0">Aucun replay pour l\'instant.</p>')};
 const SCN_LIST=[['starting','Starting soon','starting'],['pause','BRB / pause','pause'],['ending','Fin de stream','fin'],['tech','Difficultés techniques','technique'],['chatting','Just chatting','chatting']];
 const SCN_DEFS={starting:{kicker:'Le live commence',title:'Starting soon',subtitle:'',next:''},pause:{kicker:'Petite pause',title:'On revient',subtitle:'',next:''},ending:{kicker:"Merci d'avoir suivi",title:'Stream terminé',subtitle:'',next:''},tech:{kicker:'Problème technique',title:'On règle ça',subtitle:'',next:''},chatting:{kicker:'En direct',title:'Just chatting',chat:true}};
 P.scenes=()=>SCN_LIST.map(([k,l,r])=>card(l,
@@ -512,7 +572,7 @@ const pCard=(p,i)=>{const c=twChan(p.twitch),route='p/'+p.id;return`<section cla
    ${c?B('Ouvrir sa chaîne','open',`data-u="https://www.twitch.tv/${c}"`,'sm o'):''}</div>
   ${p.showTicker&&!S.layers.ticker?'<p class="hint" style="margin-top:10px">Le ticker est éteint : active « Ticker visible » dans l\'onglet Ticker pour qu\'il apparaisse.</p>':''}</section>`};
 P.alertes=()=>card('Stinger',`<div class="row">${F('Durée (secondes)','fx.stingerDur','type="number" min="0.6" max="5" step="0.1" data-num')}${OBS.ok?SEL('Scène OBS à mi-transition','fx.stingerObs',[['','Aucune'],...OBS.scenes.map(n=>[n,n])]):F('Scène OBS à mi-transition','fx.stingerObs','placeholder="Nom de la scène OBS (optionnel)"')}</div>
-  <p class="hint">Ajoutez la source <b>/stinger</b> tout en haut de vos scènes OBS. Si une scène OBS est choisie, OBS bascule au moment où le logo couvre l'écran.</p><div class="btns">${B(ico('bolt')+'Lancer le stinger','stinger','','v')}</div>`)+
+  <p class="hint">Ajoutez la source <b>/stinger</b> tout en haut de vos scènes OBS. Si une scène OBS est choisie, OBS bascule au moment où le logo couvre l'écran.</p><div class="btns">${B(ico('bolt')+'Lancer le stinger','stinger','','v')}${B('Télécharger la vidéo','stingerSave','title="Enregistrer kaelyx-stinger.webm sur ton PC, pour la transition Stinger de Streamlabs"','')}</div>`)+
  card('Animation logo (POV)',`<div class="row" style="max-width:300px">${F('Durée (secondes)','fx.logoDur','type="number" min="0.6" max="5" step="0.1" data-num')}</div><p class="hint">Joue l'animation du logo Kaelyx par-dessus les POV, par exemple avant un replay ou un moment fort.</p><div class="btns">${B('Jouer l\'animation logo','logoAnim','','v2')}</div>`)+
  card('Sons des alertes',`<p class="hint">Un son différent pour chaque alerte. Le son est joué par <b>une seule</b> source OBS, pour ne jamais l'entendre en double. Dans OBS, coche <b>« Contrôler l'audio via OBS »</b> sur cette source pour régler son volume dans le mélangeur.</p>
   <div class="row">${SEL('Source qui joue le son','sound.src',[['alertes','Alertes (/alertes)'],['tout','Overlay complet (/tout)']])}<label class="fld"><span class="lbl">Volume général · <b id="mVol">${S.sound.master}</b> %</span><input type="range" min="0" max="100" data-num data-b="sound.master" value="${S.sound.master}" data-vl="mVol"></label></div>
@@ -611,7 +671,7 @@ P.checklist=()=>{const L=checks(),bad=L.filter(c=>c.st==='warn').length,ok=L.fil
   return card(bad?`${bad} point${bad>1?'s':''} à vérifier`:'Tout est prêt',`<span class="ckc">${ok} / ${L.length} vérifications au vert</span>`,'','ckh')+
   card('',`<div class="ckl">${L.map(c=>`<div class="ckr ${c.st}"><i class="cki">${CK_IC[c.st]}</i><div class="grow"><b>${c.t}</b><span>${c.d}</span></div>${B(c.l,'go',`data-p="${c.p}"`,'sm')}</div>`).join('')}</div>`,'','ckb')};
 /* ---------- Guide (comme la V1, adapté à Streamlabs) ---------- */
-const G_SECT=[['start','Démarrage rapide','bolt'],['url','Ajouter une URL dans Streamlabs','link'],['urls','Toutes les URL','link'],['scenes','Scènes conseillées','screen'],['stinger','Transition stinger','bolt'],['cams','Webcams et casters','mic'],['pov','POV des joueurs','pov'],['keys','Raccourcis clavier','gear'],['deck','Stream Deck','radio'],['maj','Mises à jour et mot de passe','reset'],['fix','Dépannage','check']];
+const G_SECT=[['start','Démarrage rapide','bolt'],['url','Ajouter une URL dans Streamlabs','link'],['urls','Toutes les URL','link'],['scenes','Scènes conseillées','screen'],['stinger','Transition stinger','bolt'],['cams','Webcams et casters','mic'],['pov','POV des joueurs','pov'],['replay','Replay','reset'],['keys','Raccourcis clavier','gear'],['deck','Stream Deck','radio'],['maj','Mises à jour et mot de passe','reset'],['fix','Dépannage','check']];
 const gStep=a=>`<ol class="gst">${a.map(x=>`<li>${x}</li>`).join('')}</ol>`;
 const gTip=t=>`<div class="gtip"><span>Astuce</span>${t}</div>`;
 const gHead=(i,id)=>{const[,t,ic]=G_SECT[i];return`<header class="gh"><em>${String(i+1).padStart(2,'0')}</em><i>${ico(ic)}</i><h2>${t}</h2><button class="gup" data-act="gTop">Sommaire ↑</button></header>`};
@@ -622,9 +682,10 @@ P.guide=()=>`<div class="gsum">${G_SECT.map(([id,t,ic],i)=>`<button class="gsb2"
  gSec('url',gStep(['Dans Streamlabs, sous <b>Sources</b>, clique sur <b>+</b> puis <b>Source navigateur</b>. Donne-lui un nom (ex. « Kaelyx · Alertes »).','Copie l\'URL de l\'écran (bouton <b>Copier</b> dans <a data-act="go" data-p="liens">Liens</a>, ou dans le tableau ci-dessous) et colle-la dans le champ <b>URL</b>.','Mets <b>Largeur 1920</b> et <b>Hauteur 1080</b> (sauf le cadre webcam : la taille réglée dans Cam &amp; casters).','Pour les <b>POV</b> et les <b>alertes</b>, coche <b>Contrôler l\'audio via Streamlabs</b> : le son arrive dans le mélangeur.','Laisse <b>décochées</b> « Arrêter la source quand elle n\'est pas visible » et « Actualiser le navigateur quand la scène devient active ».','Valide, puis place la source <b>au-dessus</b> de la capture de jeu dans la liste des sources.'])+gTip('Un changement fait dans l\'application apparaît tout de suite dans Streamlabs, sans recharger la source.'))+
  gSec('urls',`<div class="gurl">${LINKS.map(([r,l,d])=>`<div class="gu"><b>${l}</b><code>${url(r)}</code><span><i>${r==='cam'?esc((S.camframe.w||640)+' × '+(S.camframe.h||360)):'1920 × 1080'}</i>${esc(d)}</span><div class="gub">${B('Copier','copy',`data-u="${url(r)}"`,'sm')}${B('Aperçu','pvSet',`data-r="${r}"`,'sm')}</div></div>`).join('')}</div><p class="hint" style="margin-top:12px">Chaque joueur a aussi son overlay : <code>${url('p/')}&lt;id&gt;</code>, à copier depuis sa carte dans l'onglet Joueurs.</p>`)+
  gSec('scenes',`<p class="hint" style="margin:0 0 14px">Dans Streamlabs, la source du haut de la liste s'affiche par-dessus les autres. Exemple de scènes :</p><div class="gsc">${[['Starting soon',[['Alertes','/alertes'],['Starting soon','/starting'],['Musique','']]],['En jeu',[['Alertes','/alertes'],['Overlay complet','/tout'],['Capture du jeu','']]],['POV joueurs',[['Alertes','/alertes'],['Lower third','/lower-third'],['POV','/pov']]],['Pause',[['Alertes','/alertes'],['BRB / pause','/pause']]],['Just chatting',[['Alertes','/alertes'],['Just chatting','/chatting'],['Webcam (sous le cadre)','']]],['Desk casters',[['Alertes','/alertes'],['Desk','/casters'],['Webcams des casters','']]]].map(([t,l])=>`<div class="gsci"><h4>${ico('screen')}${t}</h4>${l.map(([a,b])=>`<div><b>${a}</b>${b?`<code>${b}</code>`:''}</div>`).join('')}</div>`).join('')}</div>`+gTip('Une même source peut être ajoutée dans plusieurs scènes : clic droit › <b>Copier</b>, puis <b>Coller (référence)</b> dans l\'autre scène. Elle ne charge qu\'une fois.'))+
- gSec('stinger',gStep(['Dans Streamlabs, ouvre <b>Transitions de scène</b> et ajoute une transition <b>Stinger</b>.',`Choisis le fichier vidéo <code>kaelyx-stinger.webm</code>. Pour le récupérer : ${B('Ouvrir la vidéo','openU',`data-u="${url('img/kaelyx-stinger.webm')}"`,'sm')} puis clic droit › Enregistrer la vidéo sous.`,'Point de transition : <b>Temps</b>, environ <b>1200 ms</b> (le moment où le logo couvre l\'écran).','Choisis cette transition : chaque changement de scène passe par l\'animation Kaelyx.'])+gTip('Dans les POV, l\'application joue déjà la transition elle-même quand tu changes de joueur ou de mise en page. Sa durée se règle dans l\'onglet POV.'))+
+ gSec('stinger',gStep(['Dans Streamlabs, ouvre <b>Transitions de scène</b> et ajoute une transition <b>Stinger</b>.',`Choisis le fichier vidéo <code>kaelyx-stinger.webm</code>. Pour la récupérer : ${B('Télécharger la vidéo','stingerSave','','sm')} (aussi dans l\'onglet Alertes &amp; stinger).`,'Point de transition : <b>Temps</b>, environ <b>1200 ms</b> (le moment où le logo couvre l\'écran).','Choisis cette transition : chaque changement de scène passe par l\'animation Kaelyx.'])+gTip('Dans les POV, l\'application joue déjà la transition elle-même quand tu changes de joueur ou de mise en page. Sa durée se règle dans l\'onglet POV.'))+
  gSec('cams',gStep(['Onglet <a data-act="go" data-p="casters">Cam &amp; casters</a> : remplis le pseudo, le Twitch et le rôle de chaque caster (3 au maximum).','Dans Streamlabs, ajoute <code>/casters</code> (desk plein écran) et place les webcams des casters <b>sous</b> la source : les cadres sont transparents.','Pour mettre les cams en petit sur le jeu, utilise <code>/casters-pip</code> et choisis le coin et la taille dans l\'onglet.','Pour une webcam seule, ajoute <code>/cam</code> à la taille réglée dans la carte « Cadre webcam », par-dessus la webcam.']))+
  gSec('pov',gStep(['Ajoute <code>/pov</code> en 1920 × 1080 avec <b>Contrôler l\'audio via Streamlabs</b> coché.','Dans l\'onglet <a data-act="go" data-p="joueurs">Joueurs</a>, renseigne la <b>chaîne Twitch</b> de chaque joueur.','Dans la Régie ou l\'onglet POV, choisis la mise en page, puis le joueur de chaque emplacement dans les menus : la transition logo couvre le changement.','Dans <b>Son &amp; image</b>, règle pour chaque joueur le <b>volume</b>, le <b>plafond</b> et le <b>gain</b>.','Un joueur qui ne streame pas : coupe « Visible dans les POV » sur sa carte plutôt que de le supprimer.','Si un joueur est hors ligne, une carte Kaelyx « hors ligne » remplace l\'écran Twitch.'])+gTip('Ne relaie une POV qu\'avec l\'accord du joueur. Les publicités Twitch de sa chaîne restent diffusées normalement.'))+
+ gSec('replay',gStep(['Dans Streamlabs : <b>Paramètres › Sortie › Tampon de relecture</b>, active-le et règle sa durée (par exemple 20 secondes). Dans <b>Enregistrement</b>, mets le format en <b>MP4</b> et note le dossier.','Toujours dans Streamlabs : <b>Paramètres › Télécommande</b>, clique sur le QR code puis <b>Afficher les détails</b> et copie le jeton.','Onglet <a data-act="go" data-p="replay">Replay</a> : colle le jeton, puis choisis le même dossier d\'enregistrement.','Démarre le tampon de relecture (bouton dans l\'onglet, ou automatique au lancement du stream).','Pendant le live : <b>Replay</b> ou <b>Replay au ralenti</b>. La vidéo passe dans la POV avec le stinger et le bandeau, puis la POV reprend.'])+gTip('Le replay rejoue ce qui est passé à l\'antenne. Rien n\'est envoyé sur Twitch : les vidéos restent dans ton dossier, tu peux les supprimer quand tu veux.'))+
  gSec('keys',`<div class="kb">${KEYS.map(([k,l])=>`<div><kbd>${k}</kbd>${l}</div>`).join('')}</div>`+gTip('Les raccourcis marchent quand la fenêtre de l\'application est au premier plan et qu\'aucun champ de texte n\'est sélectionné.'))+
  gSec('deck',gStep(['Le plus simple : dans le Stream Deck, utilise les actions <b>Streamlabs</b> pour changer de scène.','Pour piloter l\'application (scènes 1 à 8, scoreboard, ticker…), utilise l\'action <b>Système › Raccourci clavier</b> avec les touches de la section précédente.','L\'application doit être au premier plan pour recevoir les touches.']))+
  gSec('maj',`<ul class="gli"><li><b>Mises à jour</b> : l'application cherche une nouvelle version à chaque lancement puis toutes les 30 minutes. Tes réglages, joueurs et URL ne changent pas. Tu peux vérifier dans <a data-act="go" data-p="reglages">Réglages</a>.</li><li><b>Sauvegarde</b> : <a data-act="go" data-p="reglages">Réglages</a> › Exporter garde tous tes réglages dans un fichier, à réimporter sur un autre PC.</li><li><b>Annuler</b> : <kbd>Ctrl</kbd> + <kbd>Z</kbd> annule la dernière modification.</li><li><b>Mot de passe</b> : demandé à chaque lancement. Pour le changer ou verrouiller l'appli, va dans <a data-act="go" data-p="reglages">Réglages</a>. Oublié ? Ferme l'appli, supprime <code>auth.json</code> dans <code>%APPDATA%\\KAELYX CAST STUDIO</code> et relance.</li></ul>`)+
@@ -745,6 +806,15 @@ const ACT={
   openU:d=>api.open(d.u),
   gTop:()=>{$('main').scrollTo({top:0,behavior:'smooth'})},
   lockNow:()=>lockShow('relock'),
+  stingerSave:async()=>{const r=await api.stingerSave();if(r==='err')toast('Impossible d\'enregistrer la vidéo');else if(r)toast('Vidéo enregistrée : kaelyx-stinger.webm')},
+  rpGo:d=>rpGo(!!d.slow),
+  rpReplay:d=>rpPlay((S.replays||[])[+d.i],!!d.slow),
+  rpStop:()=>rpStop(),
+  rpDir:async()=>{const d=await api.rpPickDir();if(d)commit(S=>S.rp.dir=d,true)},
+  rpReveal:d=>api.rpReveal(d.n||''),
+  slBuf:async d=>{try{await slCall(d.on==='1'?'startReplayBuffer':'stopReplayBuffer');setTimeout(async()=>{try{const m=await slCall('getModel');SL.buf=m.replayBufferStatus}catch(e){}slRender()},900)}catch(e){toast(e.message)}},
+  slOff:async()=>{await api.slSet('');commit(S=>S.rp.slOn=false);clearTimeout(SL.t);if(SL.ws){const w=SL.ws;SL.ws=null;try{w.close()}catch(e){}}SL.st='notoken';slRender()},
+  slRetry:()=>{SL.retry=0;slConnect()},
   pgame:d=>{S.ui.pgame=d.g;push();render()},
   spShot:d=>{const i=+d.i,s=S.sponsors.items[i];if(!s)return;const live=spLive();
     if(live&&live.i===i){commit(S=>S.sponsors.shot=null,true);toast(s.name+' retiré');return}
@@ -784,6 +854,8 @@ document.addEventListener('change',e=>{const el=e.target;
   if(el.matches('[data-logo]')&&el.files[0]){const k=el.dataset.logo;const nm=el.files[0].name.replace(/\.[^.]+$/,'');readImg(el.files[0],k==='brand'||k==='sp'?600:300,u=>{commit(S=>{if(k==='brand')S.brand.logo=u;else if(k==='sp')S.sponsors.items.push({name:nm,logo:u});else S.match.teams[k].logo=u},true);toast('Logo ajouté')})}
 });
 function setPhoto(i,file){readImg(file,400,u=>{commit(S=>S.players[i].photo=u,true);toast('Photo ajoutée')})}
+document.addEventListener('submit',async e=>{const f=e.target;if(f.dataset.form!=='sl-token')return;e.preventDefault();
+  const t=f.t.value.trim();if(!t)return;await api.slSet(t);commit(S=>S.rp.slOn=true);SL.retry=0;slConnect()});
 document.addEventListener('submit',async e=>{const f=e.target;if(f.dataset.form!=='pw-change')return;e.preventDefault();
   const o=f.o.value,n=f.n.value,c=f.c.value;if(n.length<6)return toast('Nouveau mot de passe : 6 caractères minimum');if(n!==c)return toast('Les deux nouveaux mots de passe ne sont pas identiques');
   const r=await api.authChange(o,n);if(r&&r.ok){f.reset();toast('Mot de passe changé')}else toast(r&&r.err==='old'?'Mot de passe actuel incorrect':'Impossible de changer le mot de passe')});
@@ -889,6 +961,7 @@ function startApp(){api.get().then(r=>{if(!r)return lockShow('unlock');
   push();render();
   if(S.obs.auto)obsConnect();
   api.twGet().then(t=>{TW.token=t||'';twConfigure(true)});
+  if(S.rp.slOn!==false)slConnect();
   setInterval(tick,250);
 })}
 api.authStatus().then(s=>{if(s&&s.unlocked){LOCKED=false;document.body.classList.remove('locked');startApp()}else lockShow(s&&s.set?'unlock':'create')});

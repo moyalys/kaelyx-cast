@@ -364,3 +364,23 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 @keyframes ltHide{to{clip-path:polygon(0 0,0 0,0 100%,0 100%)}}
 @keyframes ltMkOut{to{transform:scaleY(0)}}
 @keyframes kx-chOut{to{transform:translateY(-70%);opacity:0}}
+
+/* Replay Streamlabs dans la POV */
+.rpb{position:absolute;inset:0;z-index:60;pointer-events:none;color:#F3F1F1}
+.rp-fr{position:absolute;inset:0;background:#000;opacity:0;visibility:hidden}
+.rp-fr.on{opacity:1;visibility:visible}
+.rp-mv{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.rp-band{position:absolute;left:64px;top:56px;display:flex;align-items:stretch;height:64px;filter:var(--kx-shadow);visibility:hidden}
+.rp-band.on{visibility:visible;animation:rpIn .6s var(--kx-out) .15s backwards}
+.rp-tag{display:flex;align-items:center;gap:12px;padding:0 24px 0 20px;background:var(--kx-violet);font:italic 800 34px/1 var(--f-title);text-transform:uppercase;letter-spacing:.02em;clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.rp-tag i{width:14px;height:14px;border-radius:50%;background:#F3F1F1;animation:rpDot 1.1s ease-in-out infinite}
+.rp-nm{display:flex;align-items:center;padding:0 40px 0 22px;margin-left:-6px;background:var(--kx-panel);font:italic 800 34px/1 var(--f-title);text-transform:uppercase;clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.rp-nm:empty{display:none}
+.rp-cap{display:flex;gap:5px;margin-left:6px;padding:10px 0;transform:skewX(-14deg)}.rp-cap i{width:6px;background:var(--kx-violet)}.rp-cap i:nth-child(2){opacity:.6}.rp-cap i:nth-child(3){opacity:.3}
+.rp-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;visibility:hidden}
+.rp-vid.on{opacity:1;visibility:visible}
+@keyframes rpIn{from{opacity:0;transform:translateX(-40px)}}
+@keyframes rpDot{50%{opacity:.25}}
+
+.rp-slow{display:none;align-items:center;padding:0 22px;margin-left:-6px;background:#F3F1F1;color:#18181b;font:800 15px/1 var(--f-body);letter-spacing:.18em;text-transform:uppercase;clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.rp-band.slow .rp-slow{display:flex}

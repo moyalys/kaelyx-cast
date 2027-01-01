@@ -244,7 +244,7 @@ function layersFor(){
   if(FIXED[route])return[['bg',()=>lBg(FIXED[route])]];
   if(route.startsWith('p/'))return[['pl',lPlayer],['tk',lPlayerTk]];
   switch(route){
-    case'pov':return[];
+    case'pov':case'replay':return[];
     case'alertes':return[['al',lAl]];
     case'stinger':return[['sg',lSt]];
     case'sponsors':return[['sp',lSp]];
@@ -432,6 +432,29 @@ function paintLt(){const host=st.querySelector('[data-lth]');
   if(on&&(!ltShown||n!==ltN)){clearTimeout(ltOutT);ltEl.classList.remove('out','in');void ltEl.offsetWidth;ltEl.classList.add('in');ltShown=true}
   else if(!on&&ltShown){ltEl.classList.remove('in');ltEl.classList.add('out');ltShown=false;ltOutT=setTimeout(()=>ltEl&&ltEl.classList.remove('out'),900)}
   ltN=n}
+/* ---------- Replay : tampon de relecture Streamlabs, rejoué dans la POV ---------- */
+const RP_COVER=1200;let rpBox=null,rpVid=null,rpMv=null,rpBand=null,rpCur='',rpInDone='',rpOutDone='',rpPlayed='';
+function rpBuild(){rpBox=document.createElement('div');rpBox.className='rpb';
+  rpBox.innerHTML=`<div class="rp-fr"><video class="rp-mv" playsinline preload="auto"></video></div><div class="rp-band"><span class="rp-tag"><i></i>Replay</span><b class="rp-nm"></b><span class="rp-slow">Ralenti</span><span class="rp-cap"><i></i><i></i><i></i></span></div><video class="rp-vid" src="/img/kaelyx-stinger.webm" muted playsinline preload="auto"></video>`;
+  st.appendChild(rpBox);rpVid=rpBox.querySelector('.rp-vid');rpMv=rpBox.querySelector('.rp-mv');rpBand=rpBox.querySelector('.rp-band');
+  rpVid.addEventListener('ended',()=>rpVid.classList.remove('on'))}
+function rpSting(){if(!rpVid)return;try{rpVid.currentTime=0;rpVid.classList.add('on');rpVid.play().catch(()=>rpVid.classList.remove('on'))}catch(e){}}
+function paintReplay(){
+  if(!['replay','pov','tout'].includes(route)||MV){if(rpBox)rpBox.style.display='none';return}
+  const R=S.replay||{},at=Number(R.at)||0,rate=Math.max(.25,Math.min(1,Number(R.rate)||1)),dur=(Number(R.dur)||0)/rate*1000,stop=Number(R.stop)||0;
+  const end=stop&&stop>at?Math.min(stop,at+RP_COVER+dur):at+RP_COVER+dur,t=Date.now();
+  if(!(at&&R.src&&t<end+400)){if(rpBox){rpBox.style.display='none';if(rpCur){try{rpMv.pause();rpMv.removeAttribute('src');rpMv.load()}catch(e){}rpCur=''}}return}
+  if(!rpBox)rpBuild();rpBox.style.display='';
+  const key=at+'|'+R.src;
+  if(rpCur!==key){rpCur=key;rpInDone='';rpOutDone='';rpPlayed='';rpBox.querySelector('.rp-fr').classList.remove('on');rpBand.classList.remove('on');
+    rpMv.src=R.src;rpMv.muted=PREVIEW||R.sound===false;rpMv.volume=Math.max(0,Math.min(1,(Number(R.vol)??80)/100));rpMv.playbackRate=rate;
+    rpBox.querySelector('.rp-nm').textContent=R.name||'';rpBand.classList.toggle('slow',rate<1)}
+  if(rpInDone!==key&&t>=at&&t<at+RP_COVER){rpInDone=key;rpSting()}
+  const covered=rpPlayed===key||!rpVid.classList.contains('on')||rpVid.currentTime>=RP_COVER/1000-.05||t>=at+RP_COVER+1500;
+  const shown=t>=at+RP_COVER&&t<end&&covered;rpBox.querySelector('.rp-fr').classList.toggle('on',shown);rpBand.classList.toggle('on',shown);
+  if(shown&&rpPlayed!==key){rpPlayed=key;try{rpMv.currentTime=0;rpMv.playbackRate=rate;rpMv.play().catch(()=>{rpMv.muted=true;rpMv.play().catch(()=>{})})}catch(e){}}
+  if(rpOutDone!==key&&t>=end-RP_COVER&&t<end){rpOutDone=key;rpSting()}
+  if(t>=end){try{rpMv.pause()}catch(e){}}}
 const st=document.getElementById('st');
 function paint(){
   if(!S||!S.match)return;
@@ -440,6 +463,7 @@ function paint(){
   paintBoard();
   paintDesk();
   paintLt();
+  paintReplay();
   alertSound();
   const L=layersFor();
   L.forEach(([k,f])=>{let el=st.querySelector(`[data-l="${k}"]`);if(!el){el=document.createElement('div');el.dataset.l=k;st.appendChild(el)}
